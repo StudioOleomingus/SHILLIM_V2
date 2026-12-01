@@ -1,54 +1,43 @@
 [build]
   publish = "."
-  functions = "netlify/functions"
-
-[[redirects]]
-  from = "/api/*"
-  to = "/.netlify/functions/:splat"
-  status = 200
 
 # ──────────────────────────────────────────────────────────────
-# Caching. Image/media assets are content-addressed by folder and
-# rarely change, so cache them hard at the browser + CDN edge. This
-# makes repeat visits (and re-entering views) effectively instant.
+# Caching
+# Files in these folders never change in place (texture sheets and
+# thumbnails get a new timestamped name when replaced in the editor),
+# so browsers and the CDN may keep them for a year.
+#
+# assets/PROJECT-PAGES/ is deliberately NOT listed: each project's
+# projectpage.json / projectpage.html is edited in place, so it must be
+# revalidated (Netlify's default) for edits to show up for returning visitors.
 # ──────────────────────────────────────────────────────────────
 [[headers]]
-  for = "/assets/*"
+  for = "/assets/GAME-TEXTURES/*"
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
 
 [[headers]]
-  for = "*.webp"
+  for = "/assets/ANIMATION-SPRITES/*"
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
 
 [[headers]]
-  for = "*.png"
+  for = "/assets/UI-ELEMENTS/*"
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
 
 [[headers]]
-  for = "*.jpg"
+  for = "/assets/PREVIEW-ASSETS/*"
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
 
 [[headers]]
-  for = "*.jpeg"
+  for = "/assets/MEDIA-FILES/*"
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
 
+# The vendored libraries (pixi.min.js, gsap.min.js) never change.
 [[headers]]
-  for = "*.JPG"
-  [headers.values]
-    Cache-Control = "public, max-age=31536000, immutable"
-
-[[headers]]
-  for = "*.zip"
-  [headers.values]
-    Cache-Control = "public, max-age=31536000, immutable"
-
-# Long-lived caching for the large vendored libraries.
-[[headers]]
-  for = "*.min.js"
+  for = "/*.min.js"
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"

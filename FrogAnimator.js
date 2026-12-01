@@ -27,7 +27,7 @@ export async function initFrogAnimator() {
             // than seven sequential round-trips.
             const paths = [];
             for (let i = 0; i < FRAME_COUNT; i++) {
-                paths.push(`assets/ANIMATION-SPRITES/Frog/Frogcycle_${String(i).padStart(2, '0')}.png`);
+                paths.push(`assets/ANIMATION-SPRITES/Frog/Frogcycle_${String(i).padStart(2, '0')}.webp`);
             }
             frames = await Promise.all(paths.map((p) => PIXI.Assets.load(p)));
             loaded = true;

@@ -614,6 +614,16 @@
             });
         }
 
+        // Alt text for a carousel image: the editor-set `alt`, else a positional fallback.
+        function escAttr(s) {
+            return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+                .replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        }
+        function altFor(img, i, total) {
+            const a = (img && img.alt ? String(img.alt) : '').trim();
+            return escAttr(a || (total > 1 ? `Project image ${i + 1} of ${total}` : 'Project image'));
+        }
+
         function createImageCarousel(images, container, carouselId) {
             if (images.length === 0) return;
 
@@ -621,7 +631,7 @@
                 <div class="carousel-container">
                     <div class="carousel-wrapper">
                         <div class="carousel-images" id="carouselImages${carouselId}">
-                            ${images.map(img => `<img src="${img.filename}" alt="Project image" onclick="openLightbox('${img.filename}')">`).join('')}
+                            ${images.map((img, i) => `<img src="${img.filename}" alt="${altFor(img, i, images.length)}" onclick="openLightbox(this.getAttribute('src'), this.alt)">`).join('')}
                         </div>
                         ${images.length > 1 ? `
                             <button class="carousel-button prev" onclick="moveCarousel(${carouselId}, -1)">‹</button>
@@ -767,12 +777,12 @@
         });
 
         // Lightbox functions
-        function openLightbox(imageSrc) {
+        function openLightbox(imageSrc, altText) {
             const overlay = document.createElement('div');
             overlay.className = 'lightbox-overlay';
             overlay.innerHTML = `
                 <button class="lightbox-close">&times;</button>
-                <img src="${imageSrc}" alt="Fullscreen image">
+                <img src="${imageSrc}" alt="${escAttr(altText || 'Fullscreen image')}">
             `;
             document.body.appendChild(overlay);
             requestAnimationFrame(() => overlay.classList.add('active'));

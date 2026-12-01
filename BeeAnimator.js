@@ -31,9 +31,9 @@ export async function initBeeAnimator() {
     window.addEventListener('resize', resize);
 
     try {
-        idleImg = await loadImg(`${ASSET_PATH}idle/0.png`);
-        for (let i = 0; i < 5; i++) crawlImgs.push(await loadImg(`${ASSET_PATH}crawl/${i}.png`));
-        for (let i = 0; i < 8; i++) flutterImgs.push(await loadImg(`${ASSET_PATH}flutter/${i}.png`));
+        idleImg = await loadImg(`${ASSET_PATH}idle/0.webp`);
+        for (let i = 0; i < 5; i++) crawlImgs.push(await loadImg(`${ASSET_PATH}crawl/${i}.webp`));
+        for (let i = 0; i < 8; i++) flutterImgs.push(await loadImg(`${ASSET_PATH}flutter/${i}.webp`));
         loaded = true;
     } catch (err) {
         console.warn('BeeAnimator: could not load frames –', err);

@@ -1,5 +1,3 @@
-import { preloadProjectImages } from './ProjectThumbs.js';
-
 const stageWidth = 1650;
 const stageHeight = 1000;
 
@@ -65,7 +63,9 @@ const DragDirection = {
     TopLeft: 'TopLeft'            // 180° to 240° (up and left)
 };
 
-// Define the folder paths - 6 hexagonal categories
+// The 6 hexagonal categories, in order. Each folder holds that category's
+// texture sheet; the exact file in use is listed in data/textures.json
+// (written by admin-crud.html > Category Textures).
 const folderPaths = [
     'assets/GAME-TEXTURES/illustration1',  // ART - Top
     'assets/GAME-TEXTURES/illustration2',  // COMMUNITY - TopRight
@@ -152,9 +152,6 @@ async function loadProjects() {
         if (!response.ok) throw new Error('Failed to load projects');
         const data = await response.json();
         projects = data.projects;
-        // Preload each project's accompanying images so thumbnails can be
-        // picked at random (see ProjectThumbs.js).
-        await preloadProjectImages(projects);
         return data.projects;
     } catch (error) {
         console.error('Error loading projects:', error);

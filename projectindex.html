@@ -123,7 +123,7 @@
                 ? fullThumb.replace(/^(.*)\/([^/]+)\.[^./]+$/, '$1/thumbs/$2.webp')
                 : '';
             const thumbHtml = fullThumb
-                ? `<img class="pindex-detail-thumb" src="${escapeHtml(smallThumb)}" data-full="${escapeHtml(fullThumb)}" alt="${escapeHtml(project.title)}" loading="lazy" decoding="async" onerror="if(this.dataset.full){this.src=this.dataset.full;this.removeAttribute('data-full');}else{this.style.display='none';}">`
+                ? `<img class="pindex-detail-thumb" src="${escapeHtml(smallThumb)}" data-full="${escapeHtml(fullThumb)}" alt="${escapeHtml(project.thumbnailalt || project.title)}" loading="lazy" decoding="async" onerror="if(this.dataset.full){this.src=this.dataset.full;this.removeAttribute('data-full');}else{this.style.display='none';}">`
                 : '';
 
             const shortDescHtml = project.shortdescription

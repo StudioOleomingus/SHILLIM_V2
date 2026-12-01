@@ -10,94 +10,55 @@ let restartButtonTexture;
 let whitebgTexture;
 let indexBg;
 let whiteCircleBg;
-let leavesTexture;
-let dragonflyTexture;
-let frogTexture;
-
-// Gutter (in source pixels) left between tiles in the atlas so that linear
-// filtering when the tiles are scaled down can't bleed in neighbouring pixels.
-const ATLAS_PADDING = 2;
-
-async function downloadAndExtractZip(zipUrl, index) {
+// ──────────────────────────────────────────────────────────────
+// Category texture sheets
+// Each category's illustration is ONE image (listed in data/textures.json,
+// written by admin-crud.html > Category Textures). It is cut into a
+// numberOfColumns x numberOfRows grid of tile frames here, all sharing the
+// same GPU texture. (This replaced 6 zips of 3,100 tiny PNGs each.)
+// ──────────────────────────────────────────────────────────────
+// Images index.html started downloading early (see window.__EARLY there).
+// Resolves to a PIXI texture, or null if the early copy isn't usable.
+async function textureFromEarlyImage(img) {
+    if (!img) return null;
     try {
-        if (typeof JSZip === 'undefined') {
-            throw new Error('JSZip library is not loaded. Please check your script includes.');
+        await img.decode();
+        return PIXI.Texture.from(img);
+    } catch (e) {
+        return null;
+    }
+}
+
+function earlyAssets() {
+    return (typeof window !== 'undefined' && window.__EARLY) || {};
+}
+
+async function loadTextureManifest() {
+    const early = await (earlyAssets().sheets || null);
+    if (early && early.list.length === folderPaths.length) return early.list;
+    try {
+        const res = await fetch('data/textures.json', { cache: 'no-cache' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (Array.isArray(data.textures) && data.textures.length === folderPaths.length) {
+            return data.textures;
         }
-
-        const response = await fetch(zipUrl);
-        if (!response.ok) {
-            throw new Error(`Failed to download zip file: ${response.status} ${response.statusText}`);
-        }
-        const zipData = await response.arrayBuffer();
-
-        const zip = new JSZip();
-        await zip.loadAsync(zipData);
-
-        const tileEntries = [];
-        for (const [filename, file] of Object.entries(zip.files)) {
-            if (file.dir) continue;
-            const baseName = filename.split('/').pop();
-            if (filename.includes('__MACOSX') || baseName.startsWith('._')) continue;
-            const match = baseName.match(/tile_(\d+)_(\d+)\.png$/);
-            if (!match) continue;
-            tileEntries.push({
-                file,
-                row: parseInt(match[1], 10),
-                col: parseInt(match[2], 10)
-            });
-        }
-
-        const decoded = await Promise.all(tileEntries.map(async (entry) => {
-            const blob = await entry.file.async('blob');
-            const objectUrl = URL.createObjectURL(blob);
-            try {
-                const img = await new Promise((resolve, reject) => {
-                    const image = new Image();
-                    image.onload = () => resolve(image);
-                    image.onerror = () => reject(new Error(`Failed to load tile_${entry.row}_${entry.col}`));
-                    image.src = objectUrl;
-                });
-                return { row: entry.row, col: entry.col, img };
-            } catch (error) {
-                return null;
-            } finally {
-                URL.revokeObjectURL(objectUrl);
-            }
-        }));
-
-        const tiles = decoded.filter(Boolean);
-        if (tiles.length === 0) {
-            console.warn(`No usable tiles found in ${zipUrl}`);
-            return true;
-        }
-
-        const tileW = tiles[0].img.naturalWidth || tiles[0].img.width;
-        const tileH = tiles[0].img.naturalHeight || tiles[0].img.height;
-        const cellW = tileW + ATLAS_PADDING;
-        const cellH = tileH + ATLAS_PADDING;
-
-        const atlas = document.createElement('canvas');
-        atlas.width = numberOfColumns * cellW;
-        atlas.height = numberOfRows * cellH;
-        const atlasCtx = atlas.getContext('2d');
-
-        for (const tile of tiles) {
-            atlasCtx.drawImage(tile.img, tile.col * cellW, tile.row * cellH, tileW, tileH);
-        }
-
-        const atlasSource = PIXI.Texture.from(atlas).source;
-        atlasSource.update();
-
-        for (const tile of tiles) {
-            const frame = new PIXI.Rectangle(tile.col * cellW, tile.row * cellH, tileW, tileH);
-            const tileTexture = new PIXI.Texture({ source: atlasSource, frame });
-            TextureArray[index][tile.row][tile.col] = { texture: tileTexture };
-        }
-
-        return true;
+        throw new Error('textures list is missing or has the wrong length');
     } catch (error) {
-        console.error('Error downloading or extracting zip:', error);
+        console.error('Could not read data/textures.json:', error);
         throw error;
+    }
+}
+
+function sliceSheetIntoTiles(texture, index) {
+    const tileW = texture.width / numberOfColumns;
+    const tileH = texture.height / numberOfRows;
+    const source = texture.source;
+    for (let row = 0; row < numberOfRows; row++) {
+        for (let col = 0; col < numberOfColumns; col++) {
+            const frame = new PIXI.Rectangle(col * tileW, row * tileH, tileW, tileH);
+            TextureArray[index][row][col] = { texture: new PIXI.Texture({ source, frame }) };
+        }
     }
 }
 
@@ -427,7 +388,8 @@ async function LoadTextures() {
             // <head> preload hint — it's likely in cache already, so this
             // resolves almost instantly and avoids extra downloads.
             const preferred = (typeof window !== 'undefined') ? window.__PREVIEW_SRC : null;
-            if (preferred) {
+            tex = await textureFromEarlyImage(earlyAssets().preview);
+            if (!tex && preferred) {
                 tex = await PIXI.Assets.load(preferred).catch(() => null);
             }
 
@@ -440,12 +402,10 @@ async function LoadTextures() {
             // Last resort: probe the known indices. (Previously this always
             // downloaded every available preview and then used just one.)
             if (!tex) {
-                const attempts = [];
-                for (let i = 0; i < 5; i++) {
-                    attempts.push(
-                        PIXI.Assets.load(`assets/PREVIEW-ASSETS/previewimages/${i}.png`).catch(() => null)
-                    );
-                }
+                const candidates = (typeof window !== 'undefined' && window.__PREVIEW_CANDIDATES) || [0, 1];
+                const attempts = candidates.map((i) =>
+                    PIXI.Assets.load(`assets/PREVIEW-ASSETS/previewimages/${i}.png`).catch(() => null)
+                );
                 const results = await Promise.all(attempts);
                 const previewTextures = results.filter(Boolean);
                 if (previewTextures.length === 0) return;
@@ -556,16 +516,12 @@ async function LoadTextures() {
             })();
 
             // Load lizard frames for click-to-spawn
-            const lizardFrames = [];
-            for (let f = 0; f < 11; f++) {
-                try {
-                    lizardFrames.push(await PIXI.Assets.load(`assets/ANIMATION-SPRITES/lizard/${f}.png`));
-                } catch (e) {
-                    console.warn(`Preview lizard: could not load frame ${f}`, e);
-                    break;
-                }
-            }
-            console.log(`Preview lizard: loaded ${lizardFrames.length} frames`);
+            // (all frames requested in parallel; keep the run up to any gap)
+            const frameResults = await Promise.all(Array.from({ length: 11 }, (_, f) =>
+                PIXI.Assets.load(`assets/ANIMATION-SPRITES/lizard/${f}.webp`).catch(() => null)));
+            const firstGap = frameResults.indexOf(null);
+            const lizardFrames = firstGap < 0 ? frameResults : frameResults.slice(0, firstGap);
+            if (firstGap >= 0) console.warn(`Preview lizard: frame ${firstGap} missing`);
 
             // Only one lizard runs at a time; hover does nothing while active.
             let lizardActive = false;
@@ -646,40 +602,73 @@ async function LoadTextures() {
         // ──────────────────────────────────────────────────────────────
         // Texture loading (background)
         // ──────────────────────────────────────────────────────────────
-        const textureLoadingPromise = (async () => {
-            let index = 0;
-            for (const folderPath of folderPaths) {
-                const zipUrl = `${folderPath}/textures.zip`;
-                await downloadAndExtractZip(zipUrl, index);
-                index++;
-            }
+        // Each category sheet is tracked separately, so a retry only re-loads
+        // the ones that failed (and never duplicates one still in flight).
+        const sheetPromises = folderPaths.map(() => null);
+        let bgTexturesLoaded = false;
+        let manifestPromise = null;
 
-            const maxRetries = 3;
-            const retryDelay = 1000;
+        const maxRetries = 3;
+        const retryDelay = 1000;
 
-            async function loadTextureWithRetry(path, retries = 0) {
-                try {
-                    return await PIXI.Assets.load(path);
-                } catch (error) {
-                    if (retries < maxRetries) {
-                        console.log(`Retry ${retries + 1} for ${path}`);
-                        await new Promise(resolve => setTimeout(resolve, retryDelay));
-                        return loadTextureWithRetry(path, retries + 1);
-                    }
-                    throw new Error(`Failed to load texture ${path} after ${maxRetries} retries`);
-                }
-            }
-
+        async function loadTextureWithRetry(path, retries = 0) {
             try {
-                [interactiveBgTexture, restartButtonTexture, whitebgTexture, indexBg, whiteCircleBg, leavesTexture, dragonflyTexture, frogTexture] = await Promise.all([
+                return await PIXI.Assets.load(path);
+            } catch (error) {
+                if (retries < maxRetries) {
+                    const delay = retryDelay * Math.pow(2, retries); // 1s, 2s, 4s
+                    console.log(`Retry ${retries + 1} for ${path} in ${delay / 1000}s`);
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                    return loadTextureWithRetry(path, retries + 1);
+                }
+                throw new Error(`Failed to load texture ${path} after ${maxRetries} retries`);
+            }
+        }
+
+        function getManifest() {
+            if (!manifestPromise) {
+                manifestPromise = loadTextureManifest().catch((error) => {
+                    manifestPromise = null; // allow a later retry
+                    throw error;
+                });
+            }
+            return manifestPromise;
+        }
+
+        async function loadSheetTexture(index, url) {
+            // Use the copy index.html already started downloading, if it matches.
+            const early = await (earlyAssets().sheets || null);
+            if (early && early.list[index] === url) {
+                const tex = await textureFromEarlyImage(early.images[index]);
+                if (tex) return tex;
+            }
+            return loadTextureWithRetry(url);
+        }
+
+        function loadSheet(index, url) {
+            if (!sheetPromises[index]) {
+                sheetPromises[index] = loadSheetTexture(index, url)
+                    .then((texture) => sliceSheetIntoTiles(texture, index))
+                    .catch((error) => {
+                        sheetPromises[index] = null; // allow a later retry
+                        throw error;
+                    });
+            }
+            return sheetPromises[index];
+        }
+
+        async function loadAllTextures() {
+            // The six category sheets load in parallel, each with its own retries.
+            const urls = await getManifest();
+            await Promise.all(urls.map((url, index) => loadSheet(index, url)));
+
+            if (!bgTexturesLoaded) {
+                [interactiveBgTexture, restartButtonTexture, whitebgTexture, indexBg, whiteCircleBg] = await Promise.all([
                     loadTextureWithRetry('assets/GAME-TEXTURES/interactive_bg.png'),
                     loadTextureWithRetry('assets/UI-ELEMENTS/RESET.png'),
                     loadTextureWithRetry('assets/GAME-TEXTURES/bg_white.png'),
                     loadTextureWithRetry('assets/GAME-TEXTURES/index_bg.png'),
                     loadTextureWithRetry('assets/GAME-TEXTURES/white_circle_bg.png'),
-                    loadTextureWithRetry('assets/ANIMATION-SPRITES/LEAVES2.png'),
-                    loadTextureWithRetry('assets/ANIMATION-SPRITES/DRAGONFLY3.png'),
-                    loadTextureWithRetry('assets/ANIMATION-SPRITES/FROG1.png'),
                 ]);
 
                 // Warm the Assets cache for sprites used later in InfoSection
@@ -689,13 +678,33 @@ async function LoadTextures() {
                     loadTextureWithRetry('assets/UI-ELEMENTS/PLUS.png'),
                     loadTextureWithRetry('assets/UI-ELEMENTS/HELP.png'),
                 ]);
-
-                texturesLoaded = true;
-            } catch (error) {
-                console.error('Failed to load background textures:', error);
-                goBtn.label.text = 'ERROR — REFRESH';
+                bgTexturesLoaded = true;
             }
-        })();
+
+            texturesLoaded = true;
+        }
+
+        // A failed load clears itself, so the next click starts a fresh
+        // attempt rather than re-awaiting the same rejected promise.
+        let textureLoadingPromise = null;
+        function startTextureLoading() {
+            if (!textureLoadingPromise) {
+                textureLoadingPromise = loadAllTextures().catch((error) => {
+                    textureLoadingPromise = null;
+                    throw error;
+                });
+            }
+            return textureLoadingPromise;
+        }
+
+        // Start in the background while the visitor reads the landing text
+        // (not on small screens, which only see the mobile card). If this
+        // fails, clicking the button simply tries again.
+        if (!window.matchMedia('(max-width: 1024px)').matches) {
+            startTextureLoading().catch((error) => {
+                console.error('Background texture loading failed (will retry on click):', error);
+            });
+        }
 
         // ──────────────────────────────────────────────────────────────
         // Launch the archive
@@ -708,9 +717,10 @@ async function LoadTextures() {
                 isLoading = true;
                 goBtn.label.text = 'LOADING…';
                 try {
-                    await textureLoadingPromise;
+                    await startTextureLoading();
                 } catch (error) {
                     console.error('Error loading textures:', error);
+                    goBtn.label.text = 'TRY AGAIN';
                     isLoading = false;
                     return;
                 }
@@ -742,4 +752,4 @@ async function LoadTextures() {
     }
 }
 
-export { LoadTextures, interactiveBgTexture, restartButtonTexture, whitebgTexture, indexBg, whiteCircleBg, leavesTexture, dragonflyTexture, frogTexture };
+export { LoadTextures, interactiveBgTexture, restartButtonTexture, whitebgTexture, indexBg, whiteCircleBg };

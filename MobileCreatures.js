@@ -18,7 +18,7 @@
     // `fps` how fast the walk cycle plays, `speed` travel in px per second.
     const CREATURES = [
         { name: 'ant',    folder: 'assets/ANIMATION-SPRITES/ant/',    frameCount: 12, height: 38,  fps: 15, speed: 120, spawnCount: [3, 6], weight: 5, path: antPath },
-        { name: 'beetle', folder: 'assets/ANIMATION-SPRITES/beetle/', frameCount: 11, height: 64,  fps: 12, speed: 80,  spawnCount: [1, 1], weight: 2, path: beetlePath },
+        { name: 'beetle', folder: 'assets/ANIMATION-SPRITES/beetle/', frameCount: 8, height: 64,  fps: 12, speed: 80,  spawnCount: [1, 1], weight: 2, path: beetlePath },
         { name: 'lizard', folder: 'assets/ANIMATION-SPRITES/lizard/', frameCount: 11, height: 120, fps: 8,  speed: 100, spawnCount: [1, 1], weight: 1, path: lizardPath },
     ];
 
@@ -38,7 +38,11 @@
         resize();
         window.addEventListener('resize', resize);
 
-        preload();
+        // Only fetch the frames when the mobile card is actually showing
+        // (it's hidden on desktop, where these would be wasted downloads).
+        const small = window.matchMedia('(max-width: 1024px)');
+        if (small.matches) preload();
+        else small.addEventListener('change', function (e) { if (e.matches) preload(); });
 
         // Spawn on click anywhere on the overlay except on the link/button.
         overlay.addEventListener('pointerdown', function (e) {
@@ -54,12 +58,15 @@
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
 
+    let preloaded = false;
     function preload() {
+        if (preloaded) return;
+        preloaded = true;
         CREATURES.forEach(function (c) {
             const frames = [];
             for (let i = 0; i < c.frameCount; i++) {
                 const img = new Image();
-                img.src = c.folder + i + '.png';
+                img.src = c.folder + i + '.webp';
                 frames.push(img);
             }
             frameCache[c.name] = frames;
@@ -68,6 +75,7 @@
 
     // ── Spawning ──────────────────────────────────────────────────────────────
     function spawn(x, y) {
+        preload();
         const def = pickCreature();
         const frames = frameCache[def.name];
         if (!frames) return;

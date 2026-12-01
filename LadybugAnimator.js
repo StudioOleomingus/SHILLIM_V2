@@ -20,7 +20,7 @@ async function loadFrames(folder, count) {
     try {
         const frames = [];
         for (let i = 0; i < count; i++) {
-            const texture = await PIXI.Assets.load(`${folder}${i}.png`);
+            const texture = await PIXI.Assets.load(`${folder}${i}.webp`);
             frames.push(texture);
         }
         return frames;

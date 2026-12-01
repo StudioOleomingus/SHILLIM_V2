@@ -6,33 +6,58 @@
     <title>Shillim Institute</title>
     <link rel="stylesheet" href="shilim.css">
 
-    <!-- Start streaming the decorative landing image immediately, in parallel
-         with the (parser-blocking-free) libraries and fonts below, so it is
-         already in the browser cache by the time PixiJS asks for it. We pick
-         the image here and expose the choice so Resources.js loads the same
-         one (no wasted requests). -->
+    <!-- Fonts: PixiJS waits for these before drawing any text, so fetch them
+         straight away instead of when the canvas first asks. -->
+    <link rel="preload" href="assets/UI-ELEMENTS/fonts/hind-madurai-latin-300-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="assets/UI-ELEMENTS/fonts/hind-madurai-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="assets/UI-ELEMENTS/fonts/hind-madurai-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="assets/UI-ELEMENTS/fonts/hind-madurai-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="assets/UI-ELEMENTS/fonts/hind-madurai-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="assets/UI-ELEMENTS/fonts/gelasio-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="assets/UI-ELEMENTS/fonts/gelasio-latin-400-italic.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="assets/UI-ELEMENTS/fonts/gelasio-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="assets/UI-ELEMENTS/fonts/gelasio-latin-700-italic.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="assets/UI-ELEMENTS/fonts/ibm-plex-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+
+    <!-- Start downloading the landing image and the six category texture
+         sheets immediately, in parallel with pixi.min.js. Resources.js picks
+         these up (window.__EARLY) instead of requesting them again. -->
     <script>
         (function () {
-            var candidates = [0, 1, 2, 3, 4];
+            function earlyImage(src) {
+                var img = new Image();
+                img.decoding = 'async';
+                img.src = src;
+                return img;
+            }
+            var early = window.__EARLY = {};
+
+            // Landing preview: must match the images in assets/PREVIEW-ASSETS/previewimages/
+            var candidates = [0, 1];
+            window.__PREVIEW_CANDIDATES = candidates;
             var pick = candidates[Math.floor(Math.random() * candidates.length)];
             var base = 'assets/PREVIEW-ASSETS/previewimages/';
-            var thumb = base + 'thumbs/' + pick + '.webp';
-            var full = base + pick + '.png';
-            // Load the small WebP; keep the full image as a fallback.
-            window.__PREVIEW_SRC = thumb;
-            window.__PREVIEW_SRC_FULL = full;
-            var link = document.createElement('link');
-            link.rel = 'preload';
-            link.as = 'image';
-            link.href = thumb;
-            link.setAttribute('fetchpriority', 'high');
-            document.head.appendChild(link);
+            window.__PREVIEW_SRC = base + 'thumbs/' + pick + '.webp';   // small WebP
+            window.__PREVIEW_SRC_FULL = base + pick + '.png';           // fallback
+            early.preview = window.matchMedia('(max-width: 1024px)').matches
+                ? null : earlyImage(window.__PREVIEW_SRC);
+
+            // Category texture sheets (list written by the admin editor).
+            // Skipped on small screens, which only see the mobile card.
+            early.sheets = window.matchMedia('(max-width: 1024px)').matches
+                ? Promise.resolve(null)
+                : fetch('data/textures.json', { cache: 'no-cache' })
+                .then(function (r) { return r.ok ? r.json() : null; })
+                .then(function (j) {
+                    if (!j || !Array.isArray(j.textures)) return null;
+                    return { list: j.textures, images: j.textures.map(earlyImage) };
+                })
+                .catch(function () { return null; });
         })();
     </script>
 
     <!-- defer keeps these from blocking the parser; they still execute in
          order before the deferred module script that depends on them. -->
-    <script src="jszip.min.js" defer></script>
     <script src="gsap.min.js" defer></script>
     <script src="pixi.min.js" defer></script>
 </head>

@@ -83,7 +83,7 @@ export async function initLizardAnimator(container) {
         try {
             const frames = [];
             for (let i = 0; i < creature.frameCount; i++) {
-                const texture = await PIXI.Assets.load(`${creature.folder}${i}.png`);
+                const texture = await PIXI.Assets.load(`${creature.folder}${i}.webp`);
                 frames.push(texture);
             }
             frameCache[creature.name] = frames;

@@ -95,11 +95,49 @@
         .scard-head strong { font-size: 0.82rem; }
         .img-item { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
         .img-item input { flex: 1; }
+        .img-entry { border-left: 3px solid #e4e4e4; padding-left: 8px; margin-bottom: 10px; }
+        .img-entry .img-item { margin-bottom: 4px; }
+        .img-entry .alt-row input { font-size: 0.85rem; }
+        .img-entry.alt-missing { border-left-color: #e0a100; }
+        .alt-tag { font-size: 0.7rem; color: #888; white-space: nowrap; min-width: 48px; }
+        .img-entry.alt-missing .alt-tag { color: #b37400; }
         .ck-host { border: 1px solid #ddd; border-radius: 6px; }
         .editor-foot { padding: 16px 20px; border-top: 1px solid #eee; display: flex; justify-content: space-between;
             gap: 10px; position: sticky; bottom: 0; background: #fff; border-radius: 0 0 10px 10px; }
         .save-status { font-size: 0.78rem; align-self: center; color: #666; }
         .empty-state { text-align: center; padding: 60px 20px; color: #888; }
+
+        /* ---- Page (moved here from shilim.css when the old admin pages were removed) ---- */
+        body.page-admin { display: block; padding: 20px; }
+
+        /* ---- Main view tabs ---- */
+        .view-tabs { display: flex; gap: 4px; border-bottom: 1px solid #ddd; margin-bottom: 16px; }
+        .view-tabs .tab { font-size: 0.95rem; }
+        .view { display: none; }
+        .view.active { display: block; }
+
+        /* ---- Category textures ---- */
+        .tex-intro { font-size: 0.82rem; color: #555; margin: 0 0 16px; max-width: 900px; line-height: 1.5; }
+        .tex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 16px; }
+        .tex-card { background: #fff; border: 1px solid #e0e0e0; border-radius: 10px; padding: 14px; }
+        .tex-card.dirty { border-color: #2d2d2d; box-shadow: 0 0 0 1px #2d2d2d; }
+        .tex-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+        .tex-head h3 { margin: 0; font-size: 1rem; letter-spacing: 0.04em; }
+        .tex-dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+        .tex-tag { font-size: 0.68rem; padding: 2px 7px; border-radius: 10px; background: #f0f0f0; color: #777; }
+        .tex-stage { position: relative; width: 100%; aspect-ratio: 62 / 50; background: #f3f3f3;
+            border-radius: 6px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+        .tex-stage img, .tex-stage canvas { width: 100%; height: 100%; display: block; object-fit: fill; }
+        .tex-stage .tex-empty { color: #aaa; font-size: 0.8rem; }
+        .tex-label { position: absolute; left: 8px; top: 8px; font-size: 0.68rem; background: rgba(0,0,0,0.6);
+            color: #fff; padding: 2px 7px; border-radius: 10px; }
+        .tex-meta { font-size: 0.72rem; color: #777; margin: 6px 0 10px; min-height: 1em; }
+        .tex-warn { font-size: 0.74rem; color: #8a6d3b; background: #fef7e0; border-radius: 6px; padding: 6px 9px; margin-bottom: 8px; }
+        .tex-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; margin-bottom: 10px; }
+        .tex-controls label { font-size: 0.74rem; font-weight: 600; display: block; margin-bottom: 3px; }
+        .tex-controls select { width: 100%; padding: 6px 8px; border: 1px solid #ccc; border-radius: 6px; font-size: 0.8rem; }
+        .tex-controls .checkrow label { font-weight: 400; }
+        .tex-actions { display: flex; gap: 8px; justify-content: space-between; align-items: center; flex-wrap: wrap; }
     </style>
 </head>
 <body class="page-admin">
@@ -107,20 +145,59 @@
         <div class="crud-topbar">
             <h1>Archive Admin &mdash; Projects &amp; Pages</h1>
             <div class="crud-actions">
-                <span id="serverStatus" class="server-status">checking server…</span>
+                <span id="serverStatus" class="server-status">no folder</span>
+                <button class="crud-btn" id="folderBtn" onclick="connectFolder()">Choose Site Folder…</button>
+                <button class="crud-btn" onclick="buildMissingThumbs()" title="Make the small WebP versions the site loads first">Build Missing Thumbs</button>
                 <button class="crud-btn" onclick="openLandingEditor()">Edit Landing Page</button>
                 <button class="crud-btn" onclick="exportIndex()">Export Index JSON</button>
                 <button class="crud-btn crud-btn--primary" onclick="openEditor(-1)">+ Add New Project</button>
             </div>
         </div>
 
-        <div class="crud-toolbar">
-            <input id="search" class="crud-search" placeholder="Search title, author, category…" oninput="renderTable()">
-            <span id="rowCount" class="crud-count"></span>
-            <button class="crud-btn crud-btn--sm" onclick="loadArchive()">↻ Refresh</button>
+        <div class="view-tabs">
+            <button class="tab active" data-view="projects" onclick="switchView('projects')">Projects</button>
+            <button class="tab" data-view="textures" onclick="switchView('textures')">Category Textures</button>
         </div>
 
-        <div id="tableHost"></div>
+        <!-- ============ VIEW: Projects ============ -->
+        <div class="view active" id="view-projects">
+            <div class="crud-toolbar">
+                <input id="search" class="crud-search" placeholder="Search title, author, category…" oninput="renderTable()">
+                <span id="rowCount" class="crud-count"></span>
+                <button class="crud-btn crud-btn--sm" onclick="loadArchive()">↻ Refresh</button>
+            </div>
+
+            <div id="tableHost"></div>
+        </div>
+
+        <!-- ============ VIEW: Category textures ============ -->
+        <div class="view" id="view-textures">
+            <p class="tex-intro">Each category paints from one illustration. Load an image for a category and it is
+                resized to the play grid (62 &times; 50 tiles) and saved as a single WebP sheet, which the main page cuts
+                into the tiles it draws with. Saving writes <strong>data/textures.json</strong> and the image into
+                <strong>assets/GAME-TEXTURES/</strong>; commit &amp; push to publish.</p>
+            <div class="tex-grid" id="texGrid"></div>
+        </div>
+    </div>
+
+    <!-- ============ CONNECT FOLDER (shown until a folder is connected) ============ -->
+    <div class="overlay" id="connectOverlay">
+        <div class="editor" style="max-width:560px;margin-top:10vh;">
+            <div class="editor-head"><h2>Connect the site folder</h2></div>
+            <div class="tab-panel active">
+                <p style="margin-top:0;">This editor reads and writes the archive files directly on your computer &mdash; no server needed.
+                    Choose your <strong>SHILLIM_V2</strong> folder (the one containing <code>index.html</code> and <code>data/</code>).</p>
+                <p class="hint" id="connectHint">Works in Chrome or Edge. The browser will ask once to allow editing; after that it remembers the folder.</p>
+                <p class="hint" id="connectError" style="color:#b3261e;"></p>
+            </div>
+            <div class="editor-foot">
+                <span class="save-status"></span>
+                <div style="display:flex; gap:8px;">
+                    <button class="crud-btn" id="reconnectBtn" style="display:none" onclick="reconnectFolder()">Reconnect last folder</button>
+                    <button class="crud-btn crud-btn--primary" onclick="connectFolder()">Choose Folder…</button>
+                </div>
+            </div>
+        </div>
     </div>
 
     <!-- ============ EDITOR OVERLAY ============ -->
@@ -199,6 +276,11 @@
                     <input type="file" id="f_thumbfile" accept="image/*" onchange="previewThumb(event)">
                     <input type="text" id="f_thumbpath" placeholder="assets/PREVIEW-ASSETS/thumbnail/…" style="margin-top:6px;">
                     <img id="thumbPrev" class="thumb-prev" alt="thumbnail preview">
+                </div>
+                <div class="fg">
+                    <label for="f_thumbalt">Thumbnail Alt Text</label>
+                    <input type="text" id="f_thumbalt" maxlength="250" placeholder="Describe what the thumbnail shows, e.g. Women stitching a quilt together on a verandah">
+                    <div class="hint">Read aloud by screen readers in place of the image. Describe what it shows, not "image of…". If left blank, the project title is used.</div>
                 </div>
             </div>
 
@@ -290,8 +372,7 @@
     // ============================================================
     //  State
     // ============================================================
-    const API = 'http://localhost:3001';
-    let archive = [];          // augmented index rows from /api/archive
+    let archive = [];          // augmented index rows (projects.json + _meta)
     let pageData = null;       // { author, artistdescription, projects: [...] } for current row
     let pageProjects = [];     // working copy of page projects (with local ids)
     let currentTab = 'index';
@@ -300,41 +381,578 @@
     // Categories hidden from the site for now (mirrors HIDDEN_CATEGORIES in Config.js).
     const HIDDEN_CATEGORIES = ['HEALTH'];
 
-    // ============================================================
-    //  Boot
-    // ============================================================
-    document.addEventListener('DOMContentLoaded', () => { checkServer(); loadArchive(); });
+    const PROJECTS_JSON = 'data/projects.json';
+    const LANDING_JSON = 'data/landing.json';
+    const THUMB_DIR = 'assets/PREVIEW-ASSETS/thumbnail';
+    const TEMPLATE_PAGE = 'assets/PROJECT-PAGES/_template/projectpage.html';
+    // Small WebP thumbnails: <dir>/thumbs/<name>.webp (the site tries these first)
+    const WEBP_MAX_EDGE = 700, WEBP_QUALITY = 0.74;
 
-    async function checkServer() {
+    const MEDIA_EXT = {
+        image: ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.svg', '.avif'],
+        video: ['.mp4', '.webm', '.mov', '.m4v', '.ogv'],
+        audio: ['.mp3', '.wav', '.m4a', '.ogg', '.aac', '.flac']
+    };
+
+    // ============================================================
+    //  Site folder access (File System Access API — Chrome / Edge)
+    //  No server: every read and
+    //  write goes straight to the SHILLIM_V2 folder on disk.
+    // ============================================================
+    const FS = {
+        root: null,
+        urlCache: new Map(),   // rel path -> object URL (for previews)
+
+        split(rel) {
+            return String(rel || '').replace(/\\/g, '/').replace(/^\.?\/+/, '')
+                .split('/').filter(Boolean);
+        },
+        async dir(parts, create = false) {
+            let d = this.root;
+            for (const part of parts) {
+                if (part === '.' ) continue;
+                if (part === '..') throw new Error('Path leaves the site folder: ' + parts.join('/'));
+                d = await d.getDirectoryHandle(part, { create });
+            }
+            return d;
+        },
+        async fileHandle(rel, create = false) {
+            const parts = this.split(rel);
+            const name = parts.pop();
+            if (!name) throw new Error('Empty path');
+            const d = await this.dir(parts, create);
+            return d.getFileHandle(name, { create });
+        },
+        async exists(rel) {
+            try { await this.fileHandle(rel); return true; } catch (e) { return false; }
+        },
+        async readFile(rel) { return (await this.fileHandle(rel)).getFile(); },
+        async readText(rel) { return (await this.readFile(rel)).text(); },
+        async readJSON(rel) { return JSON.parse(await this.readText(rel)); },
+        async write(rel, data) {
+            const fh = await this.fileHandle(rel, true);
+            const w = await fh.createWritable();
+            await w.write(data);
+            await w.close();
+            this.forget(rel);
+        },
+        async writeJSON(rel, obj) { await this.write(rel, JSON.stringify(obj, null, 2)); },
+        async remove(rel) {
+            const parts = this.split(rel);
+            const name = parts.pop();
+            const d = await this.dir(parts);
+            await d.removeEntry(name);
+            this.forget(rel);
+        },
+        async list(rel) {
+            // [{ name, kind }] for a folder; [] if it doesn't exist
+            try {
+                const d = await this.dir(this.split(rel));
+                const out = [];
+                for await (const [name, h] of d.entries()) out.push({ name, kind: h.kind });
+                return out;
+            } catch (e) { return []; }
+        },
+        // Object URL for showing a file from the folder in an <img>.
+        async url(rel) {
+            const key = this.split(rel).join('/');
+            if (this.urlCache.has(key)) return this.urlCache.get(key);
+            const u = URL.createObjectURL(await this.readFile(key));
+            this.urlCache.set(key, u);
+            return u;
+        },
+        forget(rel) {
+            const key = this.split(rel).join('/');
+            const u = this.urlCache.get(key);
+            if (u) { URL.revokeObjectURL(u); this.urlCache.delete(key); }
+        }
+    };
+
+    function joinPath(...parts) {
+        return parts.filter(Boolean).join('/').replace(/\\/g, '/').replace(/\/{2,}/g, '/');
+    }
+    function extOf(name) { const m = /\.[^./]+$/.exec(name || ''); return m ? m[0].toLowerCase() : ''; }
+    function classifyExt(ext) {
+        for (const k of Object.keys(MEDIA_EXT)) if (MEDIA_EXT[k].includes(ext)) return k;
+        return null;
+    }
+    function webpThumbPathFor(rel) {
+        const m = String(rel || '').match(/^(.*)\/([^/]+)\.[^./]+$/);
+        return m ? `${m[1]}/thumbs/${m[2]}.webp` : null;
+    }
+
+    // Remember the chosen folder between visits (IndexedDB can store handles).
+    const IDB = {
+        open() {
+            return new Promise((res, rej) => {
+                const r = indexedDB.open('shillim-admin', 1);
+                r.onupgradeneeded = () => r.result.createObjectStore('kv');
+                r.onsuccess = () => res(r.result);
+                r.onerror = () => rej(r.error);
+            });
+        },
+        async get(key) {
+            const db = await this.open();
+            return new Promise((res, rej) => {
+                const q = db.transaction('kv').objectStore('kv').get(key);
+                q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error);
+            });
+        },
+        async set(key, val) {
+            const db = await this.open();
+            return new Promise((res, rej) => {
+                const t = db.transaction('kv', 'readwrite');
+                t.objectStore('kv').put(val, key);
+                t.oncomplete = () => res(); t.onerror = () => rej(t.error);
+            });
+        }
+    };
+
+    function setFolderStatus(ok, text) {
         const el = document.getElementById('serverStatus');
-        try {
-            const r = await fetch(`${API}/api/projects`);
-            if (r.ok) { el.textContent = '● server connected'; el.className = 'server-status ok'; return true; }
-            throw new Error();
-        } catch (e) {
-            el.textContent = '● server offline — start: node server.js';
-            el.className = 'server-status bad';
+        el.textContent = text;
+        el.className = 'server-status ' + (ok ? 'ok' : 'bad');
+        document.getElementById('folderBtn').textContent = ok ? 'Change Folder…' : 'Choose Site Folder…';
+    }
+    function showConnect(message) {
+        document.getElementById('connectError').textContent = message || '';
+        document.getElementById('connectOverlay').classList.add('open');
+    }
+
+    async function useFolder(handle) {
+        // Sanity check: must look like the SHILLIM_V2 site root.
+        FS.urlCache.forEach(u => URL.revokeObjectURL(u));
+        FS.urlCache.clear();
+        FS.root = handle;
+        if (!(await FS.exists(PROJECTS_JSON)) || !(await FS.exists('index.html'))) {
+            FS.root = null;
+            setFolderStatus(false, 'no folder');
+            showConnect(`"${handle.name}" doesn't look like the site folder — it needs index.html and data/projects.json.`);
             return false;
+        }
+        try { await IDB.set('siteFolder', handle); } catch (e) { /* not critical */ }
+        document.getElementById('connectOverlay').classList.remove('open');
+        setFolderStatus(true, '● ' + handle.name);
+        texManifest = null;
+        await loadArchive();
+        if (document.getElementById('view-textures').classList.contains('active')) await loadTexturesView();
+        return true;
+    }
+
+    async function connectFolder() {
+        if (!window.showDirectoryPicker) {
+            showConnect('This browser can\'t edit local folders. Please open this page in Chrome or Edge.');
+            return;
+        }
+        try {
+            const handle = await window.showDirectoryPicker({ id: 'shillim-site', mode: 'readwrite' });
+            await useFolder(handle);
+        } catch (e) {
+            if (e && e.name === 'AbortError') return; // user cancelled
+            showConnect('Could not open folder: ' + e.message);
         }
     }
 
-    async function loadArchive() {
+    async function reconnectFolder() {
         try {
-            const r = await fetch(`${API}/api/archive`);
-            if (!r.ok) throw new Error('archive endpoint failed');
-            const data = await r.json();
-            archive = data.projects || [];
-        } catch (e) {
-            // Fallback: read the static file, derive no meta
-            try {
-                const r2 = await fetch('data/projects.json');
-                const d2 = await r2.json();
-                archive = (d2.projects || []).map(p => ({ ...p, _meta: null }));
-            } catch (e2) {
-                archive = [];
+            const handle = await IDB.get('siteFolder');
+            if (!handle) return connectFolder();
+            const perm = await handle.requestPermission({ mode: 'readwrite' });
+            if (perm === 'granted') await useFolder(handle);
+            else showConnect('Permission was not granted. Choose the folder again.');
+        } catch (e) { showConnect('Could not reconnect: ' + e.message); }
+    }
+
+    // All write paths check this first.
+    function requireFolder() {
+        if (FS.root) return true;
+        showConnect('Connect the site folder first.');
+        return false;
+    }
+
+    // ============================================================
+    //  Boot
+    // ============================================================
+    document.addEventListener('DOMContentLoaded', async () => {
+        renderTable();
+        if (!window.showDirectoryPicker) {
+            showConnect('This browser can\'t edit local folders. Please open this page in Chrome or Edge.');
+            return;
+        }
+        try {
+            const handle = await IDB.get('siteFolder');
+            if (handle) {
+                // Already allowed this session? Then load straight away.
+                if ((await handle.queryPermission({ mode: 'readwrite' })) === 'granted') {
+                    if (await useFolder(handle)) return;
+                }
+                const btn = document.getElementById('reconnectBtn');
+                btn.textContent = `Reconnect "${handle.name}"`;
+                btn.style.display = '';
             }
+        } catch (e) { /* first run, or storage unavailable */ }
+        showConnect();
+    });
+
+    // Gather media + page metadata for a project folder.
+    async function folderMeta(folder) {
+        const meta = {
+            folder, pageJsonExists: false, projectCount: 0, sectionCount: 0, imageRefCount: 0, missingAltCount: 0,
+            media: { image: 0, video: 0, audio: 0, total: 0 }
+        };
+        if (!folder) return meta;
+        try {
+            const data = await FS.readJSON(joinPath(folder, 'projectpage.json'));
+            meta.pageJsonExists = true;
+            const projects = Array.isArray(data.projects) ? data.projects : [];
+            meta.projectCount = projects.length;
+            for (const p of projects) {
+                const sections = Array.isArray(p.sections) ? p.sections : [];
+                meta.sectionCount += sections.length;
+                for (const s of sections) {
+                    if (s.sectiontype === 'image' && Array.isArray(s.value)) {
+                        meta.imageRefCount += s.value.length;
+                        meta.missingAltCount += s.value.filter(im => im && im.filename && !(im.alt || '').trim()).length;
+                    }
+                }
+            }
+        } catch (e) { /* no page json */ }
+        for (const ent of await FS.list(folder)) {
+            if (ent.kind !== 'file') continue;
+            const kind = classifyExt(extOf(ent.name));
+            if (kind) { meta.media[kind]++; meta.media.total++; }
+        }
+        return meta;
+    }
+
+    async function readProjectsFile() {
+        const data = await FS.readJSON(PROJECTS_JSON);
+        const projects = data.projects || [];
+        return Array.isArray(projects) ? projects : [projects];
+    }
+    async function writeProjectsFile(projects) {
+        await FS.writeJSON(PROJECTS_JSON, { projects });
+    }
+
+    async function loadArchive() {
+        if (!FS.root) { archive = []; renderTable(); return; }
+        try {
+            const projects = await readProjectsFile();
+            archive = await Promise.all(projects.map(async (p) => {
+                const meta = await folderMeta(folderFromLink(p.link));
+                meta.pageJson = pageJsonPathFromLink(p.link);
+                meta.thumbnailExists = p.thumbnail ? await FS.exists(p.thumbnail) : false;
+                return { ...p, _meta: meta };
+            }));
+        } catch (e) {
+            alert('Could not read ' + PROJECTS_JSON + ': ' + e.message);
+            archive = [];
         }
         renderTable();
+    }
+
+    // Fill <img data-rel="…"> elements from files in the site folder.
+    function hydrateImages(root) {
+        (root || document).querySelectorAll('img[data-rel]').forEach(async (img) => {
+            const rel = img.dataset.rel;
+            img.removeAttribute('data-rel');
+            try { img.src = await FS.url(rel); }
+            catch (e) { if (img.onerror) img.onerror(); }
+        });
+    }
+
+    // Make a small WebP next to an image: <dir>/thumbs/<name>.webp
+    async function makeWebpThumb(rel, maxEdge = WEBP_MAX_EDGE, quality = WEBP_QUALITY) {
+        const out = webpThumbPathFor(rel);
+        if (!out) return null;
+        const bmp = await createImageBitmap(await FS.readFile(rel));
+        const scale = Math.min(1, maxEdge / Math.max(bmp.width, bmp.height));
+        const w = Math.max(1, Math.round(bmp.width * scale)), h = Math.max(1, Math.round(bmp.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(bmp, 0, 0, w, h);
+        bmp.close && bmp.close();
+        const blob = await new Promise(res => canvas.toBlob(res, 'image/webp', quality));
+        if (!blob || blob.type !== 'image/webp') throw new Error('This browser cannot encode WebP');
+        await FS.write(out, blob);
+        return out;
+    }
+
+    const PREVIEW_DIR = 'assets/PREVIEW-ASSETS/previewimages';
+
+    // Small WebP copies the site loads first: project thumbnails (700 px) and
+    // the landing-page preview images (1200 px). Only missing ones are built.
+    async function buildMissingThumbs() {
+        if (!requireFolder()) return;
+        const jobs = [...new Set(archive.map(p => p.thumbnail).filter(Boolean))]
+            .map(rel => ({ rel, edge: WEBP_MAX_EDGE, q: WEBP_QUALITY }));
+        for (const ent of await FS.list(PREVIEW_DIR)) {
+            if (ent.kind === 'file' && ['.png', '.jpg', '.jpeg'].includes(extOf(ent.name)))
+                jobs.push({ rel: joinPath(PREVIEW_DIR, ent.name), edge: 1200, q: 0.8 });
+        }
+        let made = 0, failed = 0;
+        for (const { rel, edge, q } of jobs) {
+            if (!(await FS.exists(rel))) continue;
+            if (await FS.exists(webpThumbPathFor(rel))) continue;
+            try { await makeWebpThumb(rel, edge, q); made++; } catch (e) { failed++; console.warn(rel, e); }
+        }
+        alert(`Thumbnails: ${made} built` + (failed ? `, ${failed} failed (see console)` : '') +
+            (made + failed === 0 ? ' — all up to date.' : '.'));
+    }
+
+    // ============================================================
+    //  Main views (Projects / Category Textures)
+    // ============================================================
+    function switchView(view) {
+        document.querySelectorAll('.view-tabs .tab').forEach(t => t.classList.toggle('active', t.dataset.view === view));
+        document.getElementById('view-projects').classList.toggle('active', view === 'projects');
+        document.getElementById('view-textures').classList.toggle('active', view === 'textures');
+        if (view === 'textures') loadTexturesView();
+    }
+
+    // ============================================================
+    //  Category textures (data/textures.json + assets/GAME-TEXTURES/*)
+    //  Order mirrors folderPaths / projectType in Config.js.
+    // ============================================================
+    const TEXTURES_JSON = 'data/textures.json';
+    const GRID_COLS = 62, GRID_ROWS = 50;
+    const TEX_QUALITY = 0.9;
+    // Colours match the category picker dots on the main page (ImageSection.js).
+    const TEX_CATEGORIES = [
+        { name: 'ART',       dir: 'assets/GAME-TEXTURES/illustration1', color: '#b1c6c9' },
+        { name: 'COMMUNITY', dir: 'assets/GAME-TEXTURES/illustration2', color: '#bcab99' },
+        { name: 'ECOLOGY',   dir: 'assets/GAME-TEXTURES/illustration3', color: '#97a266' },
+        { name: 'RESEARCH',  dir: 'assets/GAME-TEXTURES/illustration4', color: '#445768' },
+        { name: 'HEALTH',    dir: 'assets/GAME-TEXTURES/illustration5', color: '#9b6b9e' },
+        { name: 'EDUCATION', dir: 'assets/GAME-TEXTURES/illustration6', color: '#d4915d' }
+    ];
+    const TEX_SIZES = {
+        standard: { w: GRID_COLS * 20, h: GRID_ROWS * 20, label: 'Standard — 1240 × 1000' },
+        high:     { w: GRID_COLS * 40, h: GRID_ROWS * 40, label: 'High-res — 2480 × 2000' }
+    };
+    const TEX_FOCUS = { center: [0.5, 0.5], top: [0.5, 0], bottom: [0.5, 1], left: [0, 0.5], right: [1, 0.5] };
+
+    let texManifest = null;     // contents of data/textures.json
+    const texDrafts = {};       // index -> { bitmap, name, fit, focus, size, grid }
+
+    function defaultManifest() {
+        return { columns: GRID_COLS, rows: GRID_ROWS, textures: TEX_CATEGORIES.map(() => null) };
+    }
+
+    async function loadTexturesView() {
+        if (!FS.root) { renderTextureCards(); return; }
+        try { texManifest = await FS.readJSON(TEXTURES_JSON); }
+        catch (e) { texManifest = defaultManifest(); }
+        if (!Array.isArray(texManifest.textures)) texManifest.textures = [];
+        while (texManifest.textures.length < TEX_CATEGORIES.length) texManifest.textures.push(null);
+        renderTextureCards();
+    }
+
+    function fmtKB(bytes) { return bytes >= 1048576 ? (bytes / 1048576).toFixed(1) + ' MB' : Math.round(bytes / 1024) + ' KB'; }
+
+    function renderTextureCards() {
+        const grid = document.getElementById('texGrid');
+        if (!FS.root) { grid.innerHTML = `<div class="empty-state">Connect the site folder to edit textures.</div>`; return; }
+        grid.innerHTML = '';
+        TEX_CATEGORIES.forEach((cat, i) => {
+            const draft = texDrafts[i];
+            const current = texManifest.textures[i];
+            const hidden = HIDDEN_CATEGORIES.includes(cat.name);
+            const card = document.createElement('div');
+            card.className = 'tex-card' + (draft ? ' dirty' : '');
+            card.innerHTML = `
+                <div class="tex-head">
+                    <span class="tex-dot" style="background:${cat.color}"></span>
+                    <h3>${cat.name}</h3>
+                    ${hidden ? '<span class="tex-tag">hidden on site</span>' : ''}
+                </div>
+                <div class="tex-stage" id="texStage-${i}"></div>
+                <div class="tex-meta" id="texMeta-${i}"></div>
+                <div id="texWarn-${i}"></div>
+                ${draft ? `
+                <div class="tex-controls">
+                    <div><label>Fit to grid</label>
+                        <select onchange="setTexOption(${i}, 'fit', this.value)">
+                            <option value="cover" ${draft.fit === 'cover' ? 'selected' : ''}>Crop to fill</option>
+                            <option value="stretch" ${draft.fit === 'stretch' ? 'selected' : ''}>Stretch to fill</option>
+                        </select></div>
+                    <div><label>Crop focus</label>
+                        <select onchange="setTexOption(${i}, 'focus', this.value)" ${draft.fit !== 'cover' ? 'disabled' : ''}>
+                            ${Object.keys(TEX_FOCUS).map(k => `<option value="${k}" ${draft.focus === k ? 'selected' : ''}>${k}</option>`).join('')}
+                        </select></div>
+                    <div><label>Output size</label>
+                        <select onchange="setTexOption(${i}, 'size', this.value)">
+                            ${Object.keys(TEX_SIZES).map(k => `<option value="${k}" ${draft.size === k ? 'selected' : ''}>${TEX_SIZES[k].label}</option>`).join('')}
+                        </select></div>
+                    <div class="checkrow" style="align-self:end;"><label>
+                        <input type="checkbox" ${draft.grid ? 'checked' : ''} onchange="setTexOption(${i}, 'grid', this.checked)"> Show tile grid</label></div>
+                </div>` : ''}
+                <div class="tex-actions">
+                    <label class="crud-btn crud-btn--sm" style="margin:0;">${current || draft ? 'Replace image…' : 'Load image…'}
+                        <input type="file" accept="image/*" style="display:none" onchange="loadTexSource(${i}, this)"></label>
+                    ${draft ? `<div style="display:flex;gap:6px;">
+                        <button class="crud-btn crud-btn--sm" onclick="discardTexDraft(${i})">Discard</button>
+                        <button class="crud-btn crud-btn--sm crud-btn--primary" id="texSave-${i}" onclick="saveTexture(${i})">Save texture</button>
+                    </div>` : ''}
+                </div>`;
+            grid.appendChild(card);
+            if (draft) drawTexPreview(i);
+            else showCurrentTexture(i, current);
+        });
+    }
+
+    async function showCurrentTexture(i, rel) {
+        const stage = document.getElementById(`texStage-${i}`);
+        const meta = document.getElementById(`texMeta-${i}`);
+        if (!rel) { stage.innerHTML = `<span class="tex-empty">No texture set</span>`; meta.textContent = ''; return; }
+        try {
+            const file = await FS.readFile(rel);
+            const url = await FS.url(rel);
+            stage.innerHTML = `<img alt=""><span class="tex-label">current</span>`;
+            const img = stage.querySelector('img');
+            img.onload = () => {
+                const ok = img.naturalWidth % GRID_COLS === 0 && img.naturalHeight % GRID_ROWS === 0;
+                meta.textContent = `${img.naturalWidth} × ${img.naturalHeight} · ${fmtKB(file.size)} · ${rel.split('/').pop()}`;
+                if (!ok) document.getElementById(`texWarn-${i}`).innerHTML =
+                    `<div class="tex-warn">This image doesn't divide evenly into ${GRID_COLS} × ${GRID_ROWS} tiles. Replace it to fix.</div>`;
+            };
+            img.src = url;
+        } catch (e) {
+            stage.innerHTML = `<span class="tex-empty">Missing file: ${escapeHtml(rel)}</span>`;
+            meta.textContent = '';
+        }
+    }
+
+    async function loadTexSource(i, input) {
+        const file = input.files[0];
+        input.value = '';
+        if (!file) return;
+        try {
+            const bitmap = await createImageBitmap(file);
+            const prev = texDrafts[i];
+            if (prev && prev.bitmap.close) prev.bitmap.close();
+            const big = bitmap.width >= TEX_SIZES.high.w * 0.9 && bitmap.height >= TEX_SIZES.high.h * 0.9;
+            texDrafts[i] = { bitmap, name: file.name, fit: 'cover', focus: 'center', size: big ? 'high' : 'standard', grid: true };
+            renderTextureCards();
+        } catch (e) {
+            alert('Could not read that image: ' + e.message);
+        }
+    }
+
+    function setTexOption(i, key, value) {
+        if (!texDrafts[i]) return;
+        texDrafts[i][key] = value;
+        if (key === 'fit') renderTextureCards(); else drawTexPreview(i);
+    }
+
+    function discardTexDraft(i) {
+        const d = texDrafts[i];
+        if (d && d.bitmap.close) d.bitmap.close();
+        delete texDrafts[i];
+        renderTextureCards();
+    }
+
+    // Render the draft to the exact output size the site will slice.
+    function renderTexOutput(d) {
+        const { w, h } = TEX_SIZES[d.size];
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingQuality = 'high';
+        const iw = d.bitmap.width, ih = d.bitmap.height;
+        if (d.fit === 'stretch') {
+            ctx.drawImage(d.bitmap, 0, 0, w, h);
+        } else {
+            // Crop to fill: take the largest source region with the grid's aspect.
+            const scale = Math.max(w / iw, h / ih);
+            const sw = w / scale, sh = h / scale;
+            const [fx, fy] = TEX_FOCUS[d.focus] || TEX_FOCUS.center;
+            ctx.drawImage(d.bitmap, (iw - sw) * fx, (ih - sh) * fy, sw, sh, 0, 0, w, h);
+        }
+        return canvas;
+    }
+
+    function drawTexPreview(i) {
+        const d = texDrafts[i];
+        const stage = document.getElementById(`texStage-${i}`);
+        if (!d || !stage) return;
+        const out = renderTexOutput(d);
+        const pw = 620, ph = 500;   // preview at half the standard size (10 px per tile)
+        const c = document.createElement('canvas');
+        c.width = pw; c.height = ph;
+        const ctx = c.getContext('2d');
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(out, 0, 0, pw, ph);
+        if (d.grid) {
+            ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            for (let x = 1; x < GRID_COLS; x++) { const px = Math.round(x * pw / GRID_COLS) + 0.5; ctx.moveTo(px, 0); ctx.lineTo(px, ph); }
+            for (let y = 1; y < GRID_ROWS; y++) { const py = Math.round(y * ph / GRID_ROWS) + 0.5; ctx.moveTo(0, py); ctx.lineTo(pw, py); }
+            ctx.stroke();
+        }
+        stage.innerHTML = '';
+        stage.appendChild(c);
+        stage.insertAdjacentHTML('beforeend', `<span class="tex-label">new — not saved</span>`);
+
+        const { w, h } = TEX_SIZES[d.size];
+        document.getElementById(`texMeta-${i}`).textContent =
+            `${d.name} · source ${d.bitmap.width} × ${d.bitmap.height} → ${w} × ${h} (${w / GRID_COLS} px tiles)`;
+        const warns = [];
+        if (d.bitmap.width < w || d.bitmap.height < h)
+            warns.push(`The source is smaller than ${w} × ${h}, so it will be enlarged and may look soft.`);
+        const aspectOff = Math.abs((d.bitmap.width / d.bitmap.height) / (GRID_COLS / GRID_ROWS) - 1);
+        if (d.fit === 'stretch' && aspectOff > 0.02)
+            warns.push(`The source isn't ${GRID_COLS}:${GRID_ROWS}, so stretching will distort it — "Crop to fill" keeps proportions.`);
+        document.getElementById(`texWarn-${i}`).innerHTML = warns.map(t => `<div class="tex-warn">${t}</div>`).join('');
+    }
+
+    async function saveTexture(i) {
+        if (!requireFolder()) return;
+        const d = texDrafts[i];
+        if (!d) return;
+        const cat = TEX_CATEGORIES[i];
+        const btn = document.getElementById(`texSave-${i}`);
+        if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
+        try {
+            const out = renderTexOutput(d);
+            const blob = await new Promise(res => out.toBlob(res, 'image/webp', TEX_QUALITY));
+            if (!blob || blob.type !== 'image/webp') throw new Error('This browser cannot encode WebP (use Chrome or Edge).');
+
+            // New file name every time: the site caches images for a year, so a
+            // changed texture must have a new address to show up for visitors.
+            const rel = joinPath(cat.dir, `texture_${Date.now()}.webp`);
+            await FS.write(rel, blob);
+
+            // Point the site at it (re-read first so other categories stay as they are on disk).
+            let manifest;
+            try { manifest = await FS.readJSON(TEXTURES_JSON); } catch (e) { manifest = defaultManifest(); }
+            if (!Array.isArray(manifest.textures)) manifest.textures = [];
+            while (manifest.textures.length < TEX_CATEGORIES.length) manifest.textures.push(null);
+            const old = manifest.textures[i];
+            manifest.textures[i] = rel;
+            manifest.columns = GRID_COLS;
+            manifest.rows = GRID_ROWS;
+            await FS.writeJSON(TEXTURES_JSON, manifest);
+
+            // Tidy up the previous sheet for this category.
+            if (old && old !== rel && old.startsWith(cat.dir + '/') && /\/texture[^/]*\.webp$/i.test(old)
+                && !manifest.textures.includes(old)) {
+                try { await FS.remove(old); } catch (e) { /* already gone */ }
+            }
+
+            if (d.bitmap.close) d.bitmap.close();
+            delete texDrafts[i];
+            texManifest = manifest;
+            renderTextureCards();
+            const missing = manifest.textures.map((t, k) => t ? null : TEX_CATEGORIES[k].name).filter(Boolean);
+            if (missing.length) alert(`Saved. Note: no texture is set yet for ${missing.join(', ')} — the site needs all six.`);
+        } catch (e) {
+            alert('Texture save failed: ' + e.message);
+            if (btn) { btn.disabled = false; btn.textContent = 'Save texture'; }
+        }
     }
 
     // ============================================================
@@ -371,7 +989,9 @@
             `${rows.length} of ${archive.length} projects`;
 
         if (!archive.length) {
-            host.innerHTML = `<div class="empty-state">No projects loaded. Is the server running and data/projects.json present?</div>`;
+            host.innerHTML = FS.root
+                ? `<div class="empty-state">No projects in data/projects.json yet.</div>`
+                : `<div class="empty-state">Connect the site folder to load projects.</div>`;
             return;
         }
 
@@ -389,7 +1009,7 @@
         for (const { p, i } of rows) {
             const m = p._meta || {};
             const thumb = p.thumbnail
-                ? `<img class="crud-thumb" src="${escapeHtml(p.thumbnail)}" alt="" onerror="this.outerHTML='<div class=\\'crud-thumb--empty\\'>missing</div>'">`
+                ? `<img class="crud-thumb" data-rel="${escapeHtml(p.thumbnail)}" alt="" onerror="this.outerHTML='<div class=\\'crud-thumb--empty\\'>missing</div>'">`
                 : `<div class="crud-thumb--empty">none</div>`;
 
             const secs = (p.secondarycategory || '').split(',').map(s => s.trim())
@@ -404,7 +1024,8 @@
             let pageBadge;
             if (!p._meta) pageBadge = `<span class="badge badge--warn">unknown</span>`;
             else if (m.pageJsonExists)
-                pageBadge = `<span class="badge badge--ok">✓ ${m.sectionCount} sec / ${m.imageRefCount} img</span>`;
+                pageBadge = `<span class="badge badge--ok">✓ ${m.sectionCount} sec / ${m.imageRefCount} img</span>`
+                    + (m.missingAltCount ? ` <span class="badge badge--warn" title="Images on the project page with no alt text">${m.missingAltCount} no alt</span>` : '');
             else pageBadge = `<span class="badge badge--miss">missing</span>`;
 
             const media = m.media
@@ -428,23 +1049,58 @@
         }
         html += `</tbody></table>`;
         host.innerHTML = html;
+        hydrateImages(host);
     }
 
+    // Project pages fetch their JSON, which browsers block on file:// pages.
+    // So when this editor is opened as a local file, "Open" shows the page on
+    // the published site instead (ask for its address once and remember it).
     function openLivePage(i) {
         const link = archive[i] && archive[i].link;
-        if (link) window.open(link, '_blank');
-        else alert('No link set for this project.');
+        if (!link) { alert('No link set for this project.'); return; }
+        if (location.protocol === 'http:' || location.protocol === 'https:') {
+            window.open(link, '_blank');
+            return;
+        }
+        let base = '';
+        try { base = localStorage.getItem('shillim-live-url') || ''; } catch (e) {}
+        if (!base) {
+            base = (prompt('Address of the published site (e.g. https://your-site.netlify.app).\n' +
+                'Note: this shows the published version, not unpushed local edits.') || '').trim();
+            if (!base) return;
+            try { localStorage.setItem('shillim-live-url', base); } catch (e) {}
+        }
+        const url = base.replace(/\/+$/, '') + '/' + link.split('/').map(encodeURIComponent).join('/');
+        window.open(url, '_blank');
+    }
+
+    function sameEntry(a, b) {
+        const strip = ({ _meta, ...rest }) => rest;
+        return JSON.stringify(strip(a)) === JSON.stringify(strip(b));
     }
 
     async function deleteRow(i) {
+        if (!requireFolder()) return;
         const p = archive[i];
         if (!confirm(`Delete "${p.title}" from the archive index?\n(The project folder & page JSON are NOT deleted.)`)) return;
         try {
-            const r = await fetch(`${API}/api/projects/${i}`, { method: 'DELETE' });
-            if (!r.ok) { const e = await r.json(); throw new Error(e.error || 'failed'); }
+            // Re-read the file so we never act on a stale copy.
+            const projects = await readProjectsFile();
+            let idx = (projects[i] && sameEntry(projects[i], p)) ? i : projects.findIndex(x => sameEntry(x, p));
+            if (idx < 0) throw new Error('This entry changed on disk since the list loaded. Refresh and try again.');
+            const [removed] = projects.splice(idx, 1);
+            await writeProjectsFile(projects);
+
+            // Remove the thumbnail image only if no other project still uses it.
+            const thumb = removed.thumbnail;
+            if (thumb && !projects.some(x => x.thumbnail === thumb)) {
+                for (const f of [thumb, webpThumbPathFor(thumb)]) {
+                    try { await FS.remove(f); } catch (e) { /* already gone */ }
+                }
+            }
             await loadArchive();
         } catch (e) {
-            alert('Delete failed: ' + e.message + '\nIs the server running?');
+            alert('Delete failed: ' + e.message);
         }
     }
 
@@ -479,7 +1135,7 @@
 
         if (index < 0) {
             // blank index entry
-            ['f_title','f_author','f_startdate','f_enddate','f_link','f_short','f_artistdesc','f_details','f_thumbpath']
+            ['f_title','f_author','f_startdate','f_enddate','f_link','f_short','f_artistdesc','f_details','f_thumbpath','f_thumbalt']
                 .forEach(id => document.getElementById(id).value = '');
             document.getElementById('f_primary').value = '';
             document.querySelectorAll('#secondaryWrap input').forEach(c => c.checked = false);
@@ -499,12 +1155,16 @@
             document.getElementById('f_artistdesc').value = p.artistdescription || '';
             document.getElementById('f_details').value = p.details || '';
             document.getElementById('f_thumbpath').value = p.thumbnail || '';
+            document.getElementById('f_thumbalt').value = p.thumbnailalt || '';
             document.getElementById('f_thumbfile').value = '';
             const secs = (p.secondarycategory || '').split(',').map(s => s.trim());
             document.querySelectorAll('#secondaryWrap input').forEach(c => c.checked = secs.includes(c.value));
             calcDuration();
             const prev = document.getElementById('thumbPrev');
-            if (p.thumbnail) { prev.src = p.thumbnail; prev.style.display = 'block'; } else prev.style.display = 'none';
+            prev.style.display = 'none';
+            if (p.thumbnail) {
+                FS.url(p.thumbnail).then(u => { prev.src = u; prev.style.display = 'block'; }).catch(() => {});
+            }
             // load the page JSON for this project
             await loadPageForRow(p);
         }
@@ -572,6 +1232,7 @@
     }
 
     async function saveIndexEntry() {
+        if (!requireFolder()) return;
         const title = document.getElementById('f_title').value.trim();
         if (!title) { alert('Title is required.'); return; }
         setSaveStatus('Saving archive entry…');
@@ -580,11 +1241,14 @@
         const file = document.getElementById('f_thumbfile').files[0];
         if (file) {
             try {
-                const fd = new FormData(); fd.append('thumbnail', file);
-                const ur = await fetch(`${API}/api/upload-thumbnail`, { method: 'POST', body: fd });
-                const uj = await ur.json();
-                if (uj.success) thumbPath = uj.path; else throw new Error(uj.error || 'upload failed');
-            } catch (e) { alert('Thumbnail upload failed: ' + e.message); setSaveStatus(''); return; }
+                if (!file.type.startsWith('image/')) throw new Error('Only image files are allowed');
+                thumbPath = joinPath(THUMB_DIR, `thumbnail_${Date.now()}${extOf(file.name)}`);
+                await FS.write(thumbPath, file);
+                document.getElementById('f_thumbpath').value = thumbPath;
+                document.getElementById('f_thumbfile').value = '';
+                // Small WebP the site loads first (falls back to the original if missing).
+                try { await makeWebpThumb(thumbPath); } catch (e) { console.warn('WebP thumbnail not made:', e); }
+            } catch (e) { alert('Thumbnail save failed: ' + e.message); setSaveStatus(''); return; }
         }
 
         const start = document.getElementById('f_startdate').value;
@@ -601,17 +1265,24 @@
             shortdescription: document.getElementById('f_short').value,
             artistdescription: document.getElementById('f_artistdesc').value,
             details: document.getElementById('f_details').value,
-            thumbnail: thumbPath
+            thumbnail: thumbPath,
+            thumbnailalt: document.getElementById('f_thumbalt').value.trim()
         };
 
         const index = parseInt(document.getElementById('f_index').value);
         try {
-            const r = await fetch(`${API}/api/projects`, {
-                method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ index, project: entry })
-            });
-            const j = await r.json();
-            if (!j.success) throw new Error(j.error || 'save failed');
+            const projects = await readProjectsFile();
+            if (index >= 0) {
+                // Find the row being edited in the fresh file (in case it moved).
+                const orig = archive[index];
+                let idx = (orig && projects[index] && sameEntry(projects[index], orig)) ? index
+                    : (orig ? projects.findIndex(x => sameEntry(x, orig)) : -1);
+                if (idx < 0) idx = index < projects.length ? index : -1;
+                if (idx >= 0) projects[idx] = entry; else projects.push(entry);
+            } else {
+                projects.push(entry);
+            }
+            await writeProjectsFile(projects);
             setSaveStatus('✓ Archive entry saved');
             await loadArchive();
             // keep editor open; if it was a new row, switch index to its new position
@@ -621,7 +1292,7 @@
                 document.getElementById('editorTitle').textContent = 'Edit Project';
             }
         } catch (e) {
-            alert('Save failed: ' + e.message + '\nIs the server running on ' + API + '?');
+            alert('Save failed: ' + e.message);
             setSaveStatus('');
         }
     }
@@ -642,9 +1313,8 @@
         const jp = pageJsonPathFromLink(p.link);
         if (!jp) { resetPageEditor({ author: '', artistdescription: '', projects: [] }); return; }
         try {
-            const r = await fetch(`${API}/api/projectpage?path=${encodeURIComponent(jp)}`);
-            if (r.ok) { resetPageEditor(await r.json()); return; }
-        } catch (e) { /* fall through */ }
+            if (FS.root && await FS.exists(jp)) { resetPageEditor(await FS.readJSON(jp)); return; }
+        } catch (e) { alert('Could not read ' + jp + ': ' + e.message); }
         // no existing page json — start blank but seed from index
         resetPageEditor({ author: p.author || '', artistdescription: p.artistdescription || '', projects: [] });
     }
@@ -684,7 +1354,7 @@
     function removeProject(id) { pageProjects = pageProjects.filter(p => p.id !== id); renderProjects(); }
     function addSection(pid, type) {
         const pr = pageProjects.find(p => p.id === pid); if (!pr) return;
-        const value = type === 'image' ? [{ filename: '' }]
+        const value = type === 'image' ? [{ filename: '', alt: '' }]
             : (type === 'video' || type === 'audio') ? { source: '', description: '' } : '';
         pr.sections.push({ id: Date.now(), sectiontype: type, value });
         renderProjects();
@@ -700,7 +1370,7 @@
         [pr.sections[i], pr.sections[ni]] = [pr.sections[ni], pr.sections[i]]; renderProjects();
     }
     function addImage(pid, sid) {
-        const s = sectionOf(pid, sid); if (s && s.sectiontype === 'image') { s.value.push({ filename: '' }); renderProjects(); }
+        const s = sectionOf(pid, sid); if (s && s.sectiontype === 'image') { s.value.push({ filename: '', alt: '' }); renderProjects(); }
     }
     function removeImage(pid, sid, idx) {
         const s = sectionOf(pid, sid); if (s && s.sectiontype === 'image') { s.value.splice(idx, 1); renderProjects(); }
@@ -711,7 +1381,10 @@
     function updateValue(pid, sid, field, value, imageIndex = null) {
         const s = sectionOf(pid, sid); if (!s) return;
         if (s.sectiontype === 'text') s.value = value;
-        else if (s.sectiontype === 'image' && imageIndex !== null) s.value[imageIndex].filename = value;
+        else if (s.sectiontype === 'image' && imageIndex !== null) {
+            if (field === 'alt') s.value[imageIndex].alt = String(value).trim();
+            else s.value[imageIndex].filename = value;
+        }
         else if (s.sectiontype === 'video' || s.sectiontype === 'audio') s.value[field] = value;
     }
 
@@ -720,13 +1393,18 @@
         const file = fileInput.files[0]; if (!file) return;
         const folder = folderFromLink(document.getElementById('f_link').value.trim());
         if (!folder) { alert('Set a Link first so I know which folder to upload into.'); return; }
+        if (!requireFolder()) return;
         try {
-            const fd = new FormData(); fd.append('asset', file);
-            const r = await fetch(`${API}/api/upload-asset?dir=${encodeURIComponent(folder)}`, { method: 'POST', body: fd });
-            const j = await r.json();
-            if (!j.success) throw new Error(j.error || 'upload failed');
+            // Same naming as the old server: sanitised original name, keep extension.
+            const ext = extOf(file.name);
+            const base = file.name.slice(0, file.name.length - ext.length)
+                .replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 60) || 'asset';
+            const filename = `${base}${ext}`;
+            const rel = joinPath(folder, filename);
+            if (await FS.exists(rel) && !confirm(`${filename} already exists in this project's folder. Replace it?`)) return;
+            await FS.write(rel, file);
             // store filename relative to folder (matches how the renderer resolves images)
-            updateValue(pid, sid, null, j.filename, imageIndex);
+            updateValue(pid, sid, null, filename, imageIndex);
             renderProjects();
         } catch (e) { alert('Upload failed: ' + e.message); }
     }
@@ -798,15 +1476,27 @@
                     sc.appendChild(el);
                     const ic = document.getElementById(`imgs-${section.id}`);
                     section.value.forEach((img, ii) => {
-                        const row = document.createElement('div'); row.className = 'img-item';
-                        row.innerHTML = `
-                            <input type="text" value="${escapeHtml(img.filename)}" placeholder="filename.jpg (relative to folder) or URL"
-                                onchange="updateValue(${project.id},${section.id},null,this.value,${ii})">
-                            <label class="crud-btn crud-btn--sm" style="margin:0;">⬆ Upload
-                                <input type="file" accept="image/*" style="display:none"
-                                    onchange="uploadImageFor(${project.id},${section.id},${ii},this)"></label>
-                            <button class="crud-btn crud-btn--sm crud-btn--danger" onclick="removeImage(${project.id},${section.id},${ii})">×</button>`;
-                        ic.appendChild(row);
+                        const entry = document.createElement('div');
+                        entry.className = 'img-entry' + (img.filename && !(img.alt || '').trim() ? ' alt-missing' : '');
+                        entry.innerHTML = `
+                            <div class="img-item">
+                                <input type="text" value="${escapeHtml(img.filename)}" placeholder="filename.jpg (relative to folder) or URL"
+                                    aria-label="Image ${ii + 1} file"
+                                    onchange="updateValue(${project.id},${section.id},null,this.value,${ii})">
+                                <label class="crud-btn crud-btn--sm" style="margin:0;">⬆ Upload
+                                    <input type="file" accept="image/*" style="display:none"
+                                        onchange="uploadImageFor(${project.id},${section.id},${ii},this)"></label>
+                                <button class="crud-btn crud-btn--sm crud-btn--danger" onclick="removeImage(${project.id},${section.id},${ii})">×</button>
+                            </div>
+                            <div class="img-item alt-row">
+                                <span class="alt-tag">Alt text</span>
+                                <input type="text" value="${escapeHtml(img.alt || '')}" maxlength="250"
+                                    placeholder="Describe this image for screen readers"
+                                    aria-label="Image ${ii + 1} alt text"
+                                    oninput="this.closest('.img-entry').classList.toggle('alt-missing', !this.value.trim() && !!this.closest('.img-entry').querySelector('input').value.trim())"
+                                    onchange="updateValue(${project.id},${section.id},'alt',this.value,${ii})">
+                            </div>`;
+                        ic.appendChild(entry);
                     });
                 } else if (section.sectiontype === 'video' || section.sectiontype === 'audio') {
                     const label = section.sectiontype === 'video' ? 'Video' : 'Audio';
@@ -824,6 +1514,7 @@
     }
 
     async function savePage() {
+        if (!requireFolder()) return;
         const link = document.getElementById('f_link').value.trim();
         const jp = pageJsonPathFromLink(link);
         if (!jp) { alert('Set a Link on the Archive Entry tab first.'); switchTab('index'); return; }
@@ -840,16 +1531,18 @@
             }))
         };
         try {
-            const r = await fetch(`${API}/api/projectpage`, {
-                method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ path: jp, data })
-            });
-            const j = await r.json();
-            if (!j.success) throw new Error(j.error || 'save failed');
-            setSaveStatus('✓ Project page saved to ' + jp);
+            await FS.writeJSON(jp, data);
+            // A brand-new project folder also needs the page itself: copy the template.
+            let note = '';
+            const pageHtml = jp.replace(/projectpage\.json$/i, 'projectpage.html');
+            if (!(await FS.exists(pageHtml)) && await FS.exists(TEMPLATE_PAGE)) {
+                await FS.write(pageHtml, await FS.readFile(TEMPLATE_PAGE));
+                note = ' (+ projectpage.html from template)';
+            }
+            setSaveStatus('✓ Project page saved to ' + jp + note);
             await loadArchive();
         } catch (e) {
-            alert('Page save failed: ' + e.message + '\nIs the server running on ' + API + '?');
+            alert('Page save failed: ' + e.message);
             setSaveStatus('');
         }
     }
@@ -864,15 +1557,9 @@
 
     async function openLandingEditor() {
         document.getElementById('landingStatus').textContent = '';
+        if (!requireFolder()) return;
         let data = {};
-        try {
-            const r = await fetch(`${API}/api/landing`);
-            if (!r.ok) throw new Error();
-            data = await r.json();
-        } catch (e) {
-            // Server offline: fall back to the static file.
-            try { data = await (await fetch('data/landing.json', { cache: 'no-cache' })).json(); } catch (e2) {}
-        }
+        try { data = await FS.readJSON(LANDING_JSON); } catch (e) { /* missing: defaults apply */ }
         LANDING_FIELDS.forEach(k => { document.getElementById('l_' + k).value = data[k] || ''; });
         document.getElementById('landingOverlay').classList.add('open');
     }
@@ -883,19 +1570,15 @@
 
     async function saveLanding() {
         const status = document.getElementById('landingStatus');
+        if (!requireFolder()) return;
         const data = {};
         LANDING_FIELDS.forEach(k => { data[k] = document.getElementById('l_' + k).value; });
         status.textContent = 'Saving…';
         try {
-            const r = await fetch(`${API}/api/landing`, {
-                method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(data)
-            });
-            const j = await r.json();
-            if (!j.success) throw new Error(j.error || 'save failed');
+            await FS.write(LANDING_JSON, JSON.stringify(data, null, 2) + '\n');
             status.textContent = '✓ Landing page saved';
         } catch (e) {
-            alert('Save failed: ' + e.message + '\nIs the server running on ' + API + '?');
+            alert('Save failed: ' + e.message);
             status.textContent = '';
         }
     }

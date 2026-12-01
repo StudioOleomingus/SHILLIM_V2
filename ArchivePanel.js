@@ -1,6 +1,6 @@
 // ArchivePanel.js
 import { initBeeAnimator, spawnBee } from './BeeAnimator.js';
-import { preloadProjectImages, pickThumb } from './ProjectThumbs.js';
+import { pickThumb, thumbPath } from './ProjectThumbs.js';
 import { pauseTutorial, resumeTutorial } from './Tutorial.js';
 import { HIDDEN_CATEGORIES } from './Config.js';
 
@@ -101,9 +101,6 @@ async function loadData() {
         const res = await fetch('data/projects.json');
         const data = await res.json();
         projectsData = data.projects || [];
-        // Preload each project's accompanying images so thumbnails can be
-        // picked at random (see ProjectThumbs.js).
-        await preloadProjectImages(projectsData);
         dataLoaded = true;
         populateYearFilter();
     } catch (err) {
@@ -187,7 +184,7 @@ function refreshGrid() {
 
         const cardThumbSrc = pickThumb(project);
         const cardThumb = cardThumbSrc
-            ? `<div class="archive-card-thumb"><img src="${escapeHtml(cardThumbSrc)}" alt="${escapeHtml(project.title)}" onerror="this.parentElement.style.display='none'"></div>`
+            ? `<div class="archive-card-thumb"><img src="${escapeHtml(thumbPath(cardThumbSrc))}" data-full="${escapeHtml(cardThumbSrc)}" alt="${escapeHtml(project.thumbnailalt || project.title)}" loading="lazy" decoding="async" onerror="if(this.dataset.full){this.src=this.dataset.full;this.removeAttribute('data-full');}else{this.parentElement.style.display='none';}"></div>`
             : '';
 
         card.innerHTML = `
@@ -220,7 +217,7 @@ function selectProject(index) {
 
     const thumbSrc = pickThumb(project);
     const thumb = thumbSrc
-        ? `<img src="${escapeHtml(thumbSrc)}" alt="${escapeHtml(project.title)}" class="archive-detail-thumb" onerror="this.style.display='none'">`
+        ? `<img src="${escapeHtml(thumbPath(thumbSrc))}" data-full="${escapeHtml(thumbSrc)}" alt="${escapeHtml(project.thumbnailalt || project.title)}" class="archive-detail-thumb" decoding="async" onerror="if(this.dataset.full){this.src=this.dataset.full;this.removeAttribute('data-full');}else{this.style.display='none';}">`
         : '';
 
     const shortDesc = project.shortdescription

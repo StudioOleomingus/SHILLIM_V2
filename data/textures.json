@@ -1,0 +1,13 @@
+{
+  "_comment": "Category texture sheets, in category order (ART, COMMUNITY, ECOLOGY, RESEARCH, HEALTH, EDUCATION). Each image is split into a 62 x 50 grid of tiles. Edit via admin-crud.html > Category Textures.",
+  "columns": 62,
+  "rows": 50,
+  "textures": [
+    "assets/GAME-TEXTURES/illustration1/texture_1795937717001.webp",
+    "assets/GAME-TEXTURES/illustration2/texture_1795937717001.webp",
+    "assets/GAME-TEXTURES/illustration3/texture_1795937717001.webp",
+    "assets/GAME-TEXTURES/illustration4/texture_1795937717001.webp",
+    "assets/GAME-TEXTURES/illustration5/texture_1795937717001.webp",
+    "assets/GAME-TEXTURES/illustration6/texture_1795937717001.webp"
+  ]
+}
