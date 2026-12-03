@@ -1407,10 +1407,42 @@
         return filename;
     }
 
+    // Camera photos are often 5000+ px and 5–10 MB: far more than a page needs.
+    // Before saving, scale photos to at most PHOTO_MAX_EDGE px and re-save them as
+    // JPEG. Small files, GIFs/SVGs and images with transparency are left as they are.
+    const PHOTO_MAX_EDGE = 2560, PHOTO_QUALITY = 0.85, PHOTO_MIN_BYTES = 400 * 1024;
+    async function prepareImageUpload(file) {
+        const ext = extOf(file.name);
+        if (!['.jpg', '.jpeg', '.png', '.webp'].includes(ext)) return file;
+        let bmp;
+        try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
+        catch (e) { return file; }
+        const scale = Math.min(1, PHOTO_MAX_EDGE / Math.max(bmp.width, bmp.height));
+        if (scale === 1 && file.size < PHOTO_MIN_BYTES) { bmp.close(); return file; }
+        const w = Math.round(bmp.width * scale), h = Math.round(bmp.height * scale);
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(bmp, 0, 0, w, h);
+        bmp.close();
+        if (ext !== '.jpg' && ext !== '.jpeg') {
+            // keep PNG/WebP with real transparency untouched
+            const px = ctx.getImageData(0, 0, w, h).data;
+            for (let i = 3; i < px.length; i += 4) if (px[i] < 255) return file;
+        }
+        const blob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', PHOTO_QUALITY));
+        if (!blob || blob.size >= file.size * 0.9) return file;
+        const name = file.name.slice(0, file.name.length - ext.length) + '.jpg';
+        setSaveStatus(`Photo resized for the web: ${(file.size / 1048576).toFixed(1)} MB → ${(blob.size / 1048576).toFixed(1)} MB`);
+        return new File([blob], name, { type: 'image/jpeg' });
+    }
+
     // upload media into the project's folder; fills the image input on success
     async function uploadImageFor(pid, sid, imageIndex, fileInput) {
-        const file = fileInput.files[0]; if (!file) return;
+        let file = fileInput.files[0]; if (!file) return;
         try {
+            file = await prepareImageUpload(file);
             const filename = await uploadIntoProjectFolder(file);
             if (!filename) return;
             updateValue(pid, sid, null, filename, imageIndex);
