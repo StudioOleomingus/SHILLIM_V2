@@ -391,7 +391,8 @@
     const MEDIA_EXT = {
         image: ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.svg', '.avif'],
         video: ['.mp4', '.webm', '.mov', '.m4v', '.ogv'],
-        audio: ['.mp3', '.wav', '.m4a', '.ogg', '.aac', '.flac']
+        audio: ['.mp3', '.wav', '.m4a', '.ogg', '.aac', '.flac'],
+        document: ['.pdf']
     };
 
     // ============================================================
@@ -598,7 +599,7 @@
     async function folderMeta(folder) {
         const meta = {
             folder, pageJsonExists: false, projectCount: 0, sectionCount: 0, imageRefCount: 0, missingAltCount: 0,
-            media: { image: 0, video: 0, audio: 0, total: 0 }
+            media: { image: 0, video: 0, audio: 0, document: 0, total: 0 }
         };
         if (!folder) return meta;
         try {
@@ -1029,7 +1030,7 @@
             else pageBadge = `<span class="badge badge--miss">missing</span>`;
 
             const media = m.media
-                ? `<span class="media-mini">🖼 ${m.media.image} · 🎬 ${m.media.video} · 🔊 ${m.media.audio}</span>`
+                ? `<span class="media-mini">🖼 ${m.media.image} · 🎬 ${m.media.video} · 🔊 ${m.media.audio} · 📄 ${m.media.document || 0}</span>`
                 : `<span class="media-mini">—</span>`;
 
             html += `<tr>
@@ -1355,7 +1356,8 @@
     function addSection(pid, type) {
         const pr = pageProjects.find(p => p.id === pid); if (!pr) return;
         const value = type === 'image' ? [{ filename: '', alt: '' }]
-            : (type === 'video' || type === 'audio') ? { source: '', description: '' } : '';
+            : (type === 'video' || type === 'audio') ? { source: '', description: '' }
+            : type === 'document' ? { source: '', title: '', description: '' } : '';
         pr.sections.push({ id: Date.now(), sectiontype: type, value });
         renderProjects();
     }
@@ -1385,28 +1387,76 @@
             if (field === 'alt') s.value[imageIndex].alt = String(value).trim();
             else s.value[imageIndex].filename = value;
         }
-        else if (s.sectiontype === 'video' || s.sectiontype === 'audio') s.value[field] = value;
+        else if (s.sectiontype === 'video' || s.sectiontype === 'audio' || s.sectiontype === 'document') s.value[field] = value;
+    }
+
+    // Copy a chosen file into the project's folder. Returns the stored filename
+    // (relative to the folder, which is how the page resolves it) or null.
+    async function uploadIntoProjectFolder(file) {
+        const folder = folderFromLink(document.getElementById('f_link').value.trim());
+        if (!folder) { alert('Set a Link first so I know which folder to upload into.'); return null; }
+        if (!requireFolder()) return null;
+        // Same naming as the old server: sanitised original name, keep extension.
+        const ext = extOf(file.name);
+        const base = file.name.slice(0, file.name.length - ext.length)
+            .replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 60) || 'asset';
+        const filename = `${base}${ext}`;
+        const rel = joinPath(folder, filename);
+        if (await FS.exists(rel) && !confirm(`${filename} already exists in this project's folder. Replace it?`)) return null;
+        await FS.write(rel, file);
+        return filename;
     }
 
     // upload media into the project's folder; fills the image input on success
     async function uploadImageFor(pid, sid, imageIndex, fileInput) {
         const file = fileInput.files[0]; if (!file) return;
-        const folder = folderFromLink(document.getElementById('f_link').value.trim());
-        if (!folder) { alert('Set a Link first so I know which folder to upload into.'); return; }
-        if (!requireFolder()) return;
         try {
-            // Same naming as the old server: sanitised original name, keep extension.
-            const ext = extOf(file.name);
-            const base = file.name.slice(0, file.name.length - ext.length)
-                .replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 60) || 'asset';
-            const filename = `${base}${ext}`;
-            const rel = joinPath(folder, filename);
-            if (await FS.exists(rel) && !confirm(`${filename} already exists in this project's folder. Replace it?`)) return;
-            await FS.write(rel, file);
-            // store filename relative to folder (matches how the renderer resolves images)
+            const filename = await uploadIntoProjectFolder(file);
+            if (!filename) return;
             updateValue(pid, sid, null, filename, imageIndex);
             renderProjects();
         } catch (e) { alert('Upload failed: ' + e.message); }
+    }
+
+    // Document (PDF) sections: upload into the project's folder, or preview what's set.
+    async function uploadDocumentFor(pid, sid, fileInput) {
+        const file = fileInput.files[0]; if (!file) return;
+        if (extOf(file.name) !== '.pdf') { alert('Please choose a PDF file.'); fileInput.value = ''; return; }
+        try {
+            const filename = await uploadIntoProjectFolder(file);
+            if (!filename) return;
+            updateValue(pid, sid, 'source', filename);
+            renderProjects();
+        } catch (e) { alert('Upload failed: ' + e.message); }
+    }
+    // Resolve a path written relative to a project folder ("file.pdf", "../../MEDIA-FILES/x.pdf").
+    function resolveFromFolder(folder, rel) {
+        const out = FS.split(folder);
+        for (const part of FS.split(rel)) {
+            if (part === '..') { if (!out.length) return null; out.pop(); }
+            else if (part !== '.') out.push(part);
+        }
+        return out.join('/');
+    }
+    async function previewDocument(pid, sid) {
+        const s = sectionOf(pid, sid);
+        const src = s && s.value && String(s.value.source || '').trim();
+        if (!src) { alert('Set a PDF file or link first.'); return; }
+        if (/^https?:\/\//i.test(src)) { window.open(src, '_blank', 'noopener'); return; }
+        const folder = folderFromLink(document.getElementById('f_link').value.trim());
+        if (!folder) { alert('Set a Link first so I know which folder the file is in.'); return; }
+        if (!requireFolder()) return;
+        const rel = resolveFromFolder(folder, src);
+        // Open the tab now (inside the click) so pop-up blockers allow it, then point it at the file.
+        const win = window.open('', '_blank');
+        try {
+            if (!rel || !(await FS.exists(rel))) throw new Error(`${src} was not found in ${folder}/`);
+            const url = await FS.url(rel);
+            if (win) win.location.href = url; else window.open(url, '_blank');
+        } catch (e) {
+            if (win) win.close();
+            alert('Preview failed: ' + e.message);
+        }
     }
 
     function renderProjects() {
@@ -1441,6 +1491,7 @@
                 <select id="stype-${project.id}" style="padding:6px;border-radius:6px;">
                     <option value="text">Text</option><option value="image">Image</option>
                     <option value="video">Video</option><option value="audio">Audio</option>
+                    <option value="document">Document (PDF)</option>
                 </select>
                 <button class="crud-btn crud-btn--sm" onclick="addSection(${project.id}, document.getElementById('stype-${project.id}').value)">+ Add Section</button>
             `;
@@ -1506,6 +1557,27 @@
                                 onchange="updateValue(${project.id},${section.id},'source',this.value)"></div>
                         <div class="fg"><label>Description (optional)</label>
                             <input type="text" value="${escapeHtml(section.value.description || '')}"
+                                onchange="updateValue(${project.id},${section.id},'description',this.value)"></div>`;
+                    sc.appendChild(el);
+                } else if (section.sectiontype === 'document') {
+                    const v = section.value || {};
+                    el.innerHTML = `<div class="scard-head"><strong>Document ${sIdx + 1}</strong><div>${moveBtns}</div></div>
+                        <div class="fg"><label>PDF file</label>
+                            <div class="img-item">
+                                <input type="text" value="${escapeHtml(v.source || '')}"
+                                    placeholder="file.pdf (in this project's folder), ../../MEDIA-FILES/file.pdf, a URL or a Google Drive link"
+                                    aria-label="Document ${sIdx + 1} file"
+                                    onchange="updateValue(${project.id},${section.id},'source',this.value.trim())">
+                                <label class="crud-btn crud-btn--sm" style="margin:0;">⬆ Upload PDF
+                                    <input type="file" accept="application/pdf,.pdf" style="display:none"
+                                        onchange="uploadDocumentFor(${project.id},${section.id},this)"></label>
+                                <button class="crud-btn crud-btn--sm" onclick="previewDocument(${project.id},${section.id})">Preview</button>
+                            </div></div>
+                        <div class="fg"><label>Title (optional — shown above the viewer; defaults to the file name)</label>
+                            <input type="text" value="${escapeHtml(v.title || '')}"
+                                onchange="updateValue(${project.id},${section.id},'title',this.value)"></div>
+                        <div class="fg"><label>Description (optional)</label>
+                            <input type="text" value="${escapeHtml(v.description || '')}"
                                 onchange="updateValue(${project.id},${section.id},'description',this.value)"></div>`;
                     sc.appendChild(el);
                 }

@@ -7,3 +7,7 @@ node_modules/
 
 # Source maps for vendored libs
 *.min.js.map
+
+# macOS metadata (created when the folder passes through a Mac)
+._*
+.AppleDouble

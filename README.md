@@ -9,7 +9,8 @@ See `CODEBASE_MAP.md` for how the code is organised.
 2. The first time, click **Choose Folder…** and pick this repository folder, then allow editing.
    Later visits offer **Reconnect** with one click.
 3. **Projects** tab: add / edit / delete archive entries, their thumbnails, each project's page
-   (text, images, video, audio) and the landing-page text.
+   (text, images, video, audio, documents) and the landing-page text. A **Document (PDF)** section
+   shows the PDF inside the project page; visitors leaf through it, zoom, or go full screen.
    **Category Textures** tab: load an image for a category; it is fitted to the 62 × 50 grid and saved
    as the sheet the main page paints with.
 4. Commit and push (e.g. GitHub Desktop). Netlify publishes the site automatically.

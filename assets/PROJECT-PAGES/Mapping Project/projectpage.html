@@ -378,6 +378,166 @@
             text-align: justify;
         }
         
+        .audio-container {
+            width: 100%;
+            max-width: 800px;
+            margin: 20px auto;
+        }
+
+        .audio-player {
+            width: 100%;
+        }
+
+        .audio-description {
+            margin-top: 10px;
+            color: #666;
+            font-style: italic;
+        }
+
+        /* ── Document (PDF) viewer ───────────────────────────── */
+        .doc-container {
+            width: 100%;
+            max-width: 800px;
+            margin: 20px auto;
+        }
+        .doc-viewer {
+            background: #ececec;
+            border-radius: 16px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            outline: none;
+        }
+        .doc-viewer:focus-visible {
+            box-shadow: 0 0 0 2px #bbb;
+        }
+        .doc-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 10px 14px;
+            flex-wrap: wrap;
+        }
+        .doc-title {
+            font-family: 'Gelasio', Georgia, 'Times New Roman', serif;
+            font-style: italic;
+            font-size: 16px;
+            color: #333;
+            min-width: 0;
+            flex: 1 1 200px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .doc-controls {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+        .doc-btn {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            border: none;
+            background: #f7f7f7;
+            color: #555;
+            font-size: 18px;
+            line-height: 1;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            text-decoration: none;
+            padding: 0;
+            transition: background 0.2s ease, transform 0.2s ease;
+        }
+        .doc-btn:hover { background: #fff; transform: scale(1.08); }
+        .doc-btn:disabled { opacity: 0.35; cursor: default; transform: none; background: #f7f7f7; }
+        .doc-btn svg { width: 16px; height: 16px; fill: none; stroke: #555; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+        .doc-pages {
+            font-size: 13px;
+            color: #666;
+            white-space: nowrap;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            margin: 0 2px;
+        }
+        .doc-page-input {
+            width: 2.6em;
+            text-align: center;
+            font: inherit;
+            color: #333;
+            border: none;
+            border-radius: 10px;
+            background: #f7f7f7;
+            padding: 4px 2px;
+        }
+        .doc-sep { width: 1px; height: 20px; background: #d6d6d6; margin: 0 4px; }
+        .doc-viewer--nopages .doc-nav { display: none; }
+        .doc-stage {
+            position: relative;
+            overflow: auto;
+            display: flex;
+            padding: 0 16px 16px;
+            min-height: 240px;
+            -webkit-overflow-scrolling: touch;
+            overscroll-behavior: contain;
+            scrollbar-width: thin;
+        }
+        .doc-stage canvas {
+            display: block;
+            flex-shrink: 0;
+            margin: auto;   /* centred, and still scrollable to every edge when zoomed */
+            background: #fff;
+            border-radius: 4px;
+            box-shadow: 0 1px 6px rgba(0, 0, 0, 0.12);
+        }
+        .doc-status {
+            align-self: center;
+            margin: auto;
+            padding: 40px 20px;
+            color: #777;
+            font-size: 14px;
+            text-align: center;
+            line-height: 1.6;
+        }
+        .doc-status a { color: #555; }
+        .doc-frame {
+            width: 100%;
+            height: min(72vh, 900px);
+            border: none;
+            border-radius: 4px;
+            background: #fff;
+        }
+        .doc-description {
+            margin-top: 10px;
+            color: #666;
+            font-style: italic;
+        }
+        /* fullscreen: native API, or a fixed overlay where that isn't available (iPhone) */
+        .doc-viewer:fullscreen { border-radius: 0; width: 100%; height: 100%; }
+        .doc-viewer:-webkit-full-screen { border-radius: 0; width: 100%; height: 100%; }
+        .doc-viewer--overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 10000;
+            border-radius: 0;
+        }
+        .doc-viewer:fullscreen .doc-stage,
+        .doc-viewer--overlay .doc-stage { flex: 1; max-height: none; }
+        .doc-viewer:fullscreen .doc-frame,
+        .doc-viewer--overlay .doc-frame { height: 100%; }
+        body.doc-overlay-open { overflow: hidden; }
+        body.doc-overlay-open .page-buttons { display: none; }
+        @media (max-width: 768px) {
+            .doc-bar { padding: 8px 10px; }
+            .doc-zoom { display: none; }
+            .doc-stage { padding: 0 8px 8px; }
+        }
+
         .section-heading {
             font-size: 18px;
             font-weight: 600;
@@ -512,7 +672,7 @@
     <!-- Help popup -->
     <div class="help-popup" id="helpPopup">
         <h4>Shilim Institute Archive</h4>
-        <p>Click on a project circle to view its content. Use the carousel arrows to browse images, and click any image to view it fullscreen.</p>
+        <p>Click on a project circle to view its content. Use the carousel arrows to browse images, and click any image to view it fullscreen. Documents can be leafed through with their arrows, zoomed, or opened full screen.</p>
         <p>Press Escape or click outside to close.</p>
     </div>
 
@@ -584,6 +744,7 @@
 
             // Clear and populate project content
             const projectContent = document.getElementById('projectContent');
+            destroyDocViewers();
             projectContent.innerHTML = '';
 
             if (!project.sections || project.sections.length === 0) {
@@ -609,6 +770,16 @@
 
                 if (section.sectiontype === 'video' && section.value) {
                     createVideoPlayer(section.value, sectionDiv);
+                    projectContent.appendChild(sectionDiv);
+                }
+
+                if (section.sectiontype === 'audio' && section.value) {
+                    createAudioPlayer(section.value, sectionDiv);
+                    projectContent.appendChild(sectionDiv);
+                }
+
+                if (section.sectiontype === 'document' && section.value) {
+                    createDocumentViewer(section.value, sectionDiv);
                     projectContent.appendChild(sectionDiv);
                 }
             });
@@ -748,6 +919,382 @@
             }
 
             container.innerHTML = videoHTML;
+        }
+
+        function createAudioPlayer(audioData, container) {
+            const audioSource = audioData.source || audioData;
+            const description = audioData.description || '';
+
+            container.innerHTML = `
+                <div class="audio-container">
+                    <audio class="audio-player" controls preload="metadata" src="${escAttr(audioSource)}">
+                        Your browser does not support the audio element.
+                    </audio>
+                    ${description ? `<div class="audio-description">${description}</div>` : ''}
+                </div>
+            `;
+        }
+
+        // ── Document (PDF) sections ─────────────────────────────────
+        // PDF.js (vendored in /vendor/pdfjs) draws one page at a time inside
+        // the project page, so visitors can leaf through without leaving it.
+        // A section's value: { source, title, description }. `source` is a
+        // filename in this folder, a relative path, a URL, or a Google Drive
+        // share link (shown with Drive's own viewer).
+        const PDFJS_BASE = new URL('../../../vendor/pdfjs/', window.location.href).href;
+        const DOC_ZOOMS = [1, 1.5, 2, 2.5, 3];   // multiples of "whole page fits"
+        let pdfjsLibPromise = null;
+        let docViewers = [];
+
+        function loadPdfJs() {
+            if (!pdfjsLibPromise) {
+                pdfjsLibPromise = import(PDFJS_BASE + 'pdf.min.mjs').then(lib => {
+                    lib.GlobalWorkerOptions.workerSrc = PDFJS_BASE + 'pdf.worker.min.mjs';
+                    return lib;
+                });
+                pdfjsLibPromise.catch(() => { pdfjsLibPromise = null; });
+            }
+            return pdfjsLibPromise;
+        }
+
+        function resolveDocSource(src) {
+            src = String(src || '').trim();
+            const drive = src.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:.*&)?id=)([\w-]+)/);
+            if (drive) {
+                return {
+                    mode: 'frame',
+                    url: `https://drive.google.com/file/d/${drive[1]}/preview`,
+                    open: `https://drive.google.com/file/d/${drive[1]}/view`
+                };
+            }
+            const url = new URL(src, window.location.href).href;
+            return { mode: 'pdf', url, open: url };
+        }
+
+        function docLabelFromSource(src) {
+            const last = String(src || '').split(/[?#]/)[0].split('/').filter(Boolean).pop() || 'Document';
+            let name = last;
+            try { name = decodeURIComponent(last); } catch (e) { /* keep as is */ }
+            return name.replace(/\.pdf$/i, '').replace(/[_]+/g, ' ').trim() || 'Document';
+        }
+
+        const DOC_ICON_FULL = '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+        const DOC_ICON_OPEN = '<svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>';
+
+        function createDocumentViewer(docData, container) {
+            const data = typeof docData === 'string' ? { source: docData } : (docData || {});
+            if (!String(data.source || '').trim()) return;
+            const src = resolveDocSource(data.source);
+            const title = String(data.title || '').trim() || docLabelFromSource(data.source);
+
+            container.innerHTML = `
+                <div class="doc-container">
+                    <div class="doc-viewer" tabindex="0" role="region" aria-label="${escAttr('Document: ' + title)}">
+                        <div class="doc-bar">
+                            <div class="doc-title"></div>
+                            <div class="doc-controls">
+                                <button class="doc-btn doc-nav" data-act="prev" title="Previous page" aria-label="Previous page" disabled>‹</button>
+                                <span class="doc-pages doc-nav">
+                                    <input class="doc-page-input" type="text" inputmode="numeric" value="1" aria-label="Page number" disabled>
+                                    / <span class="doc-count">–</span>
+                                </span>
+                                <button class="doc-btn doc-nav" data-act="next" title="Next page" aria-label="Next page" disabled>›</button>
+                                <span class="doc-sep doc-nav doc-zoom"></span>
+                                <button class="doc-btn doc-nav doc-zoom" data-act="zoom-out" title="Zoom out" aria-label="Zoom out" disabled>−</button>
+                                <button class="doc-btn doc-nav doc-zoom" data-act="zoom-in" title="Zoom in" aria-label="Zoom in" disabled>+</button>
+                                <span class="doc-sep"></span>
+                                <button class="doc-btn" data-act="fullscreen" title="Full screen" aria-label="Full screen">${DOC_ICON_FULL}</button>
+                                <a class="doc-btn" href="${escAttr(src.open)}" target="_blank" rel="noopener"
+                                    title="Open in a new tab" aria-label="Open the document in a new tab">${DOC_ICON_OPEN}</a>
+                            </div>
+                        </div>
+                        <div class="doc-stage"><div class="doc-status">Loading document…</div></div>
+                    </div>
+                    <div class="doc-description"></div>
+                </div>
+            `;
+
+            const root = container.querySelector('.doc-viewer');
+            const titleEl = root.querySelector('.doc-title');
+            titleEl.textContent = title;
+            titleEl.title = title;
+            const descEl = container.querySelector('.doc-description');
+            if (data.description) descEl.textContent = data.description; else descEl.remove();
+
+            const v = {
+                root, stage: root.querySelector('.doc-stage'), src, title,
+                pdf: null, task: null, page: 1, zoom: 0, lastW: 0,
+                rendering: false, pending: false, resetScroll: false, destroyed: false, observers: []
+            };
+            docViewers.push(v);
+            wireDocControls(v);
+
+            if (src.mode === 'frame') { showDocFrame(v, src.url); return; }
+
+            // Only fetch the PDF once the viewer comes near the visible area.
+            if ('IntersectionObserver' in window) {
+                const io = new IntersectionObserver(entries => {
+                    if (entries.some(e => e.isIntersecting)) { io.disconnect(); openDocument(v); }
+                }, { rootMargin: '400px' });
+                io.observe(root);
+                v.observers.push(io);
+            } else {
+                openDocument(v);
+            }
+        }
+
+        async function openDocument(v) {
+            if (v.destroyed) return;
+            let lib;
+            try {
+                lib = await loadPdfJs();
+            } catch (e) {
+                console.warn('PDF viewer could not load; using the browser viewer instead.', e);
+                return showDocFrame(v, v.src.url);
+            }
+            if (v.destroyed) return;
+            try {
+                v.task = lib.getDocument({
+                    url: v.src.url,
+                    cMapUrl: PDFJS_BASE + 'cmaps/',
+                    cMapPacked: true,
+                    standardFontDataUrl: PDFJS_BASE + 'standard_fonts/'
+                });
+                v.task.onProgress = p => {
+                    if (p && p.total && !v.pdf) setDocStatus(v, `Loading document… ${Math.round(p.loaded / p.total * 100)}%`);
+                };
+                v.pdf = await v.task.promise;
+            } catch (e) {
+                if (v.destroyed) return;
+                console.warn('Could not open document:', v.src.url, e);
+                const name = e && e.name;
+                if (name === 'PasswordException') return setDocStatus(v, 'This document is password-protected.', true);
+                if (name === 'MissingPDFException') return setDocStatus(v, 'Document not found.', true);
+                if (name === 'InvalidPDFException') return setDocStatus(v, 'This file could not be read as a PDF.', true);
+                // Typically a PDF on another site that doesn't allow embedding
+                // this way: let the browser's own PDF viewer try.
+                return showDocFrame(v, v.src.url);
+            }
+            if (v.destroyed) return;
+            v.root.querySelector('.doc-count').textContent = v.pdf.numPages;
+            renderDocPage(v);
+        }
+
+        function docAvailableSize(v) {
+            const cs = getComputedStyle(v.stage);
+            const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+            const padB = parseFloat(cs.paddingBottom) || 0;
+            const w = Math.max(120, v.stage.clientWidth - padX);
+            const h = isDocFull(v)
+                ? Math.max(120, v.stage.clientHeight - padB)
+                : Math.max(200, Math.min(window.innerHeight * 0.72, 900));
+            return { w, h, padB };
+        }
+
+        async function renderDocPage(v) {
+            if (!v.pdf || v.destroyed) return;
+            if (v.rendering) { v.pending = true; return; }
+            v.rendering = true;
+            const num = v.page;
+            try {
+                const page = await v.pdf.getPage(num);
+                const full = isDocFull(v);
+                const { w, h } = docAvailableSize(v);
+                const base = page.getViewport({ scale: 1 });
+                const fit = Math.min(w / base.width, h / base.height);   // whole page visible
+                const cssScale = fit * DOC_ZOOMS[v.zoom];
+
+                // Sharp on high-DPI screens, but stay under mobile canvas limits.
+                let ratio = Math.min(window.devicePixelRatio || 1, 2.5);
+                const MAX_PIXELS = 16e6;
+                const area = base.width * base.height * cssScale * cssScale * ratio * ratio;
+                if (area > MAX_PIXELS) ratio *= Math.sqrt(MAX_PIXELS / area);
+
+                const vp = page.getViewport({ scale: cssScale * ratio });
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.floor(vp.width);
+                canvas.height = Math.floor(vp.height);
+                canvas.style.width = Math.floor(base.width * cssScale) + 'px';
+                canvas.style.height = Math.floor(base.height * cssScale) + 'px';
+                canvas.setAttribute('role', 'img');
+                canvas.setAttribute('aria-label', `${v.title}, page ${num} of ${v.pdf.numPages}`);
+                await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+                if (v.destroyed) return;
+
+                // Zoomed pages scroll inside the viewer rather than stretching the column.
+                v.stage.style.maxHeight = full ? '' : Math.ceil(h) + 'px';   // content box; padding adds below
+                v.stage.replaceChildren(canvas);
+                if (v.resetScroll) { v.stage.scrollTop = 0; v.stage.scrollLeft = 0; v.resetScroll = false; }
+                v.lastW = v.stage.clientWidth;
+                page.cleanup();
+            } catch (e) {
+                if (!v.destroyed) {
+                    console.warn('Could not draw page', num, e);
+                    setDocStatus(v, 'This page could not be displayed.', true);
+                }
+            } finally {
+                v.rendering = false;
+                if (!v.destroyed) updateDocBar(v);
+                if (v.pending && !v.destroyed) { v.pending = false; renderDocPage(v); }
+            }
+        }
+
+        function updateDocBar(v) {
+            const n = v.pdf ? v.pdf.numPages : 0;
+            const q = sel => v.root.querySelector(sel);
+            q('[data-act="prev"]').disabled = !n || v.page <= 1;
+            q('[data-act="next"]').disabled = !n || v.page >= n;
+            q('[data-act="zoom-out"]').disabled = !n || v.zoom <= 0;
+            q('[data-act="zoom-in"]').disabled = !n || v.zoom >= DOC_ZOOMS.length - 1;
+            const input = q('.doc-page-input');
+            input.disabled = !n;
+            if (document.activeElement !== input) input.value = v.page;
+        }
+
+        function goToDocPage(v, n) {
+            if (!v.pdf) return;
+            n = Math.max(1, Math.min(v.pdf.numPages, n));
+            if (n === v.page) { updateDocBar(v); return; }
+            v.page = n;
+            v.resetScroll = true;
+            updateDocBar(v);
+            renderDocPage(v);
+        }
+
+        function wireDocControls(v) {
+            v.root.addEventListener('click', e => {
+                const btn = e.target.closest('button[data-act]');
+                if (!btn || btn.disabled) return;
+                const act = btn.dataset.act;
+                if (act === 'prev') goToDocPage(v, v.page - 1);
+                else if (act === 'next') goToDocPage(v, v.page + 1);
+                else if (act === 'zoom-in' || act === 'zoom-out') {
+                    const z = Math.max(0, Math.min(DOC_ZOOMS.length - 1, v.zoom + (act === 'zoom-in' ? 1 : -1)));
+                    if (z !== v.zoom) { v.zoom = z; updateDocBar(v); renderDocPage(v); }
+                }
+                else if (act === 'fullscreen') toggleDocFull(v);
+            });
+
+            const input = v.root.querySelector('.doc-page-input');
+            input.addEventListener('focus', () => input.select());
+            input.addEventListener('change', () => {
+                const n = parseInt(input.value, 10);
+                if (n) goToDocPage(v, n); else updateDocBar(v);
+            });
+            input.addEventListener('keydown', e => {
+                e.stopPropagation();                 // arrows edit the number, not the page
+                if (e.key === 'Enter') input.blur();
+            });
+
+            v.root.addEventListener('keydown', e => {
+                const k = e.key;
+                if (k === 'Escape' && v.root.classList.contains('doc-viewer--overlay')) { toggleDocFull(v); e.preventDefault(); return; }
+                if (!v.pdf) return;
+                // When zoomed in, left/right arrows scroll the page instead of turning it.
+                if (v.zoom > 0 && (k === 'ArrowLeft' || k === 'ArrowRight')) return;
+                if (k === 'ArrowRight' || k === 'PageDown') goToDocPage(v, v.page + 1);
+                else if (k === 'ArrowLeft' || k === 'PageUp') goToDocPage(v, v.page - 1);
+                else if (k === 'Home') goToDocPage(v, 1);
+                else if (k === 'End') goToDocPage(v, v.pdf.numPages);
+                else return;
+                e.preventDefault();
+            });
+
+            // Swipe left/right to turn pages on touch screens (when not zoomed).
+            let sx = null, sy = 0;
+            v.stage.addEventListener('touchstart', e => {
+                if (e.touches.length === 1 && v.zoom === 0) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }
+                else sx = null;
+            }, { passive: true });
+            v.stage.addEventListener('touchend', e => {
+                if (sx === null) return;
+                const t = e.changedTouches[0];
+                const dx = t.clientX - sx, dy = t.clientY - sy;
+                sx = null;
+                if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) goToDocPage(v, v.page + (dx < 0 ? 1 : -1));
+            }, { passive: true });
+        }
+
+        function docFullscreenElement() {
+            return document.fullscreenElement || document.webkitFullscreenElement || null;
+        }
+        function isDocFull(v) {
+            return docFullscreenElement() === v.root || v.root.classList.contains('doc-viewer--overlay');
+        }
+        function setDocOverlay(v, on) {
+            v.root.classList.toggle('doc-viewer--overlay', on);
+            document.body.classList.toggle('doc-overlay-open', on);
+            afterDocFullChange(v);
+        }
+        function toggleDocFull(v) {
+            if (docFullscreenElement() === v.root) {
+                (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+                return;
+            }
+            if (v.root.classList.contains('doc-viewer--overlay')) { setDocOverlay(v, false); return; }
+            const request = v.root.requestFullscreen || v.root.webkitRequestFullscreen;
+            if (request) {
+                try {
+                    Promise.resolve(request.call(v.root)).catch(() => setDocOverlay(v, true));
+                } catch (e) { setDocOverlay(v, true); }
+            } else {
+                setDocOverlay(v, true);            // e.g. iPhone Safari
+            }
+        }
+        function afterDocFullChange(v) {
+            const full = isDocFull(v);
+            const btn = v.root.querySelector('[data-act="fullscreen"]');
+            btn.title = full ? 'Exit full screen' : 'Full screen';
+            btn.setAttribute('aria-label', btn.title);
+            if (full) v.root.focus({ preventScroll: true });
+            if (v.pdf) renderDocPage(v);
+        }
+        ['fullscreenchange', 'webkitfullscreenchange'].forEach(ev =>
+            document.addEventListener(ev, () => docViewers.forEach(afterDocFullChange)));
+
+        let docResizeTimer = null;
+        window.addEventListener('resize', () => {
+            clearTimeout(docResizeTimer);
+            docResizeTimer = setTimeout(() => docViewers.forEach(v => {
+                if (v.pdf && (isDocFull(v) || Math.abs(v.stage.clientWidth - v.lastW) > 2)) renderDocPage(v);
+            }), 150);
+        });
+
+        function setDocStatus(v, message, withLink) {
+            const box = document.createElement('div');
+            box.className = 'doc-status';
+            box.textContent = message;
+            if (withLink) {
+                const a = document.createElement('a');
+                a.href = v.src.open; a.target = '_blank'; a.rel = 'noopener';
+                a.textContent = 'Open the document in a new tab';
+                box.append(document.createElement('br'), a);
+            }
+            v.stage.style.maxHeight = '';
+            v.stage.replaceChildren(box);
+        }
+
+        function showDocFrame(v, url) {
+            v.root.classList.add('doc-viewer--nopages');
+            const frame = document.createElement('iframe');
+            frame.className = 'doc-frame';
+            frame.src = url;
+            frame.title = v.title;
+            frame.setAttribute('allow', 'fullscreen');
+            v.stage.style.maxHeight = '';
+            v.stage.replaceChildren(frame);
+        }
+
+        function destroyDocViewers() {
+            const fe = docFullscreenElement();
+            docViewers.forEach(v => {
+                v.destroyed = true;
+                v.observers.forEach(o => o.disconnect());
+                if (fe === v.root) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+                if (v.task) v.task.destroy().catch(() => {});
+            });
+            docViewers = [];
+            document.body.classList.remove('doc-overlay-open');
         }
 
         function extractYouTubeId(url) {

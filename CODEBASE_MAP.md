@@ -95,7 +95,7 @@ All frames are WebP (`<n>.webp`), converted from the original PNGs at the same s
 |---|---|
 | **index.html** | Main entry point. Preloads the fonts and starts downloading the landing image and the 6 texture sheets in `<head>` (`window.__EARLY`), loads gsap/pixi + `shilim.css`, the standalone `MobileCreatures.js`, then runs `initApp()` → `LoadTextures()`. Includes a `.mobile-redirect` overlay steering small screens to the index. |
 | **projectindex.html** | Standalone searchable archive index (no PixiJS). Fetches `data/projects.json`; card grid with thumbnails, category colour-coding, search, and filter chips. Uses `shilim.css`. Links to per-project pages. |
-| **assets/PROJECT-PAGES/<Name>/projectpage.html** | Per-project page (a copy of `_template/projectpage.html`, inline styles). Renders `projectpage.json` from the same folder. |
+| **assets/PROJECT-PAGES/<Name>/projectpage.html** | Per-project page (a copy of `_template/projectpage.html`, inline styles). Renders `projectpage.json` from the same folder. Document sections are drawn page by page with PDF.js from `vendor/pdfjs/` (loaded only when a document scrolls near view); PDFs on other sites that block this fall back to the browser's own viewer, and Google Drive links use Drive's preview. |
 | **admin-crud.html** | The content editor. Open it as a local file in Chrome or Edge and choose the repo folder once (File System Access API; the folder is remembered). Tabs: **Projects** (index entries, thumbnails with auto WebP, per-project page sections & media, landing text) and **Category Textures** (load an image per category → saved as a WebP sheet + `data/textures.json`). Not linked from the site; it can only edit a folder on the computer it is opened on. |
 
 ### Data Files
@@ -105,7 +105,7 @@ All frames are WebP (`<n>.webp`), converted from the original PNGs at the same s
 | **data/projects.json** | Main project index. Array of project objects: title, author, startdate, enddate, date, primarycategory, secondarycategory, link, shortdescription, artistdescription, details, thumbnail (the fixed thumbnail shown everywhere), thumbnailalt (screen-reader alt text for the thumbnail; falls back to the title when blank). |
 | **data/landing.json** | Landing/about copy; blank fields fall back to defaults in Resources.js. |
 | **data/textures.json** | The texture sheet in use for each of the 6 categories (ordered as `folderPaths` in Config.js), plus the grid size (62 × 50). |
-| **assets/PROJECT-PAGES/<Name>/projectpage.json** | Per-project page content: author, bio, and projects with ordered text/image/video/audio sections. Image sections hold `[{ filename, alt }]`; `alt` is the screen-reader description (blank falls back to "Project image N of M"). |
+| **assets/PROJECT-PAGES/<Name>/projectpage.json** | Per-project page content: author, bio, and projects with ordered text/image/video/audio/document sections. Image sections hold `[{ filename, alt }]`; `alt` is the screen-reader description (blank falls back to "Project image N of M"). Video/audio hold `{ source, description }`; document (PDF) sections hold `{ source, title, description }` — `source` is a file in the project folder, a relative path, a URL or a Google Drive link; a blank `title` shows the file name. |
 
 ### Styling
 
@@ -132,13 +132,14 @@ All frames are WebP (`<n>.webp`), converted from the original PNGs at the same s
 |---|---|
 | **pixi.min.js** | PixiJS v8.9.1 — WebGL 2D rendering engine. |
 | **gsap.min.js** | GreenSock — animations/tweens. |
+| **vendor/pdfjs/** | PDF.js 4.10.38 legacy build (Mozilla, Apache-2.0): `pdf.min.mjs` + worker, plus `cmaps/` and `standard_fonts/` fetched only by PDFs that need them. Used by project pages for Document sections. |
 | *(CKEditor 5)* | Loaded from CDN by admin-crud.html only. |
 
 ### Tooling / Config
 
 | File | Purpose |
 |---|---|
-| **netlify.toml** | Static publish of the repo root + cache headers (one-year caching for GAME-TEXTURES, ANIMATION-SPRITES, UI-ELEMENTS, PREVIEW-ASSETS, MEDIA-FILES and `*.min.js`; project pages revalidate). |
+| **netlify.toml** | Static publish of the repo root + cache headers (one-year caching for GAME-TEXTURES, ANIMATION-SPRITES, UI-ELEMENTS, PREVIEW-ASSETS, MEDIA-FILES, `vendor/` and `*.min.js`; `.mjs` served as JavaScript; project pages revalidate). |
 | **.vscode/settings.json** | Live Server port, for previewing the site locally. |
 | **.gitignore** | Ignores `node_modules/`, `.DS_Store`, and `*.min.js.map`. |
 
